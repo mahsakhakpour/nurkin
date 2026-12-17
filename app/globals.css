@@ -20,8 +20,44 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-header: hsl(var(--header));
+  --color-header-foreground: hsl(var(--header-foreground));
   --color-emergency: hsl(var(--emergency));
   --color-emergency-foreground: hsl(var(--emergency-foreground));
+  /* Category colors (ratios on the white card): solid fills for icon circles, top borders and title icons.
+     White icons on each fill pass 4.6:1+. Tags use the light -tint with the dark -ink text (6.7:1+). */
+  --color-medication: #7c3aed;
+  --color-medication-tint: #f3e8ff;
+  --color-medication-ink: #5b21b6;
+  --color-care: #db2777;
+  --color-care-tint: #fce7f3;
+  --color-care-ink: #9d174d;
+  --color-appointment: #4f46e5;
+  --color-appointment-tint: #e0e7ff;
+  --color-appointment-ink: #3730a3;
+  --color-goal: #c026d3;
+  --color-goal-tint: #fae8ff;
+  --color-goal-ink: #86198f;
+  --color-allergy: #e11d48;
+  --color-allergy-tint: #fce7f3;
+  --color-allergy-ink: #9f1239;
+  /* Demo notice banner */
+  --color-notice: #ede7fb;
+  --color-notice-foreground: #3b0764; /* 12.44:1 on the notice background */
+  --color-notice-icon: #5b21b6; /* 7.45:1 on the notice background */
+  --color-notice-border: #8b5cf6; /* 3.51:1 on the banner and page, 3.54:1 on the header */
+  /* Therapy goal progress bars */
+  --color-progress-track: #e9e1fb;
+  --color-progress-track-border: #8b5cf6; /* 4.23:1 on white (#c4b5fd would be 1.85:1) */
+  --color-progress-1: #7c3aed;
+  --color-progress-2: #c026d3;
+  --color-progress-3: #4f46e5;
+  --font-heading: var(--font-roboto-condensed), 'Arial Narrow', sans-serif;
+  --text-sm: 0.9375rem; /* 15px labels and helper text */
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem; /* 16px body text */
+  --text-base--line-height: 1.5;
+  --shadow-card: 0 1px 2px rgb(59 7 100 / 0.06), 0 6px 20px rgb(59 7 100 / 0.08);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -30,7 +66,7 @@
 
 @layer base {
   :root {
-    --background: 270 60% 98.5%;
+    --background: 258 71% 94.5%; /* #EDE7FB page background */
     --foreground: 265 49% 14%;
     --card: 0 0% 100%;
     --card-foreground: 265 49% 14%;
@@ -41,14 +77,17 @@
     --secondary: 258 90% 95%;
     --secondary-foreground: 273 87% 21%;
     --muted: 266 73% 96%;
-    --muted-foreground: 257 13% 45%;
+    --muted-foreground: 268 40% 32%; /* dark purple: 10.4:1 on white, 8.6:1 on page */
     --accent: 258 90% 95%;
     --accent-foreground: 273 87% 21%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 260 65% 91%;
-    --input: 260 65% 91%;
+    --border: 259 69% 87.3%; /* #D6C8F5 card borders and dividers (decorative) */
+    --input: 258 18% 58%; /* 3.62:1 on white (non-text contrast for controls) */
     --ring: 263 69% 42%;
+    --placeholder: 257 13% 45%; /* 5.56:1 on white */
+    --header: 274 87% 21%; /* #3B0764 */
+    --header-foreground: 0 0% 100%;
     --emergency: 273 87% 21%;
     --emergency-foreground: 0 0% 100%;
     --radius: 0.75rem;
@@ -58,9 +97,20 @@
     border-color: hsl(var(--border));
   }
 
+  ::placeholder {
+    color: hsl(var(--placeholder));
+    opacity: 1;
+  }
+
+  html {
+    font-size: 100%; /* 16px base, respects the user's browser setting */
+  }
+
   body {
-    background-color: #faf7fe;
+    background-color: #ede7fb;
     color: #1f1235;
+    font-size: 1rem; /* 16px */
+    line-height: 1.5;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -111,10 +161,12 @@
   background: #c4b0ef;
 }
 
-/* Focus styles for accessibility */
-*:focus-visible {
-  outline: 2px solid #5b21b6;
-  outline-offset: 2px;
+/* Focus styles for accessibility (in the base layer so utilities can override the color) */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid #5b21b6;
+    outline-offset: 2px;
+  }
 }
 
 /* Smooth transitions */

@@ -2,7 +2,9 @@
 
 import { useSession, signOut } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CalendarDays, Pill, Target, Users, type LucideIcon } from 'lucide-react'
+import { DemoBanner } from '@/components/DemoBanner'
 
 interface ChildData {
   id: string
@@ -26,15 +28,18 @@ interface Appointment {
   id: string
   type: string
   provider: string
-  date: string
-  time: string
+  date: string // YYYY-MM-DD
+  time: string // HH:MM, 24-hour
 }
+
+type AppointmentField = 'type' | 'provider' | 'date' | 'time'
+type AppointmentErrors = Partial<Record<AppointmentField, string>>
 
 interface CareTeamMember {
   id: string
   name: string
   role: string
-  contact?: string
+  phone?: string
 }
 
 interface TherapyGoal {
@@ -51,14 +56,54 @@ const daysFromToday = (days: number) => {
   return date
 }
 
-const formatDisplayDate = (date: Date) =>
-  date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-
 const toDateInputValue = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${date.getFullYear()}-${month}-${day}`
 }
+
+const toTimeInputValue = (date: Date) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+
+// Build a local Date from the YYYY-MM-DD and HH:MM values that date and time inputs produce
+const appointmentDateTime = (date: string, time: string) => {
+  const [year, month, day] = date.split('-').map(Number)
+  const [hours, minutes] = time.split(':').map(Number)
+  return new Date(year, month - 1, day, hours, minutes)
+}
+
+// e.g. "Mon, Dec 21 · 10:00 AM" (the year is added when it isn't the current year)
+const formatAppointment = (date: string, time: string) => {
+  const when = appointmentDateTime(date, time)
+  const day = when.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(when.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+  })
+  const clock = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return `${day} · ${clock}`
+}
+
+const validateAppointment = (appointment: Omit<Appointment, 'id'>): AppointmentErrors => {
+  const errors: AppointmentErrors = {}
+  const now = new Date()
+  const today = toDateInputValue(now)
+  if (!appointment.type.trim()) errors.type = 'Enter the appointment type.'
+  if (!appointment.provider.trim()) errors.provider = "Enter the provider's name."
+  if (!appointment.date) errors.date = 'Choose a date.'
+  else if (appointment.date < today) errors.date = 'Choose today or a later date.'
+  if (!appointment.time) errors.time = 'Choose a time.'
+  else if (appointment.date === today && appointment.time <= toTimeInputValue(now)) {
+    errors.time = 'Choose a time later than now.'
+  }
+  return errors
+}
+
+const quickDateChoices = [
+  { label: 'Tomorrow', days: 1 },
+  { label: 'Next week', days: 7 },
+] as const
 
 const calculateAge = (birthDate: string) => {
   const birthDateObj = new Date(birthDate)
@@ -78,6 +123,168 @@ const sampleBirthDate = (() => {
   return toDateInputValue(date)
 })()
 
+// Category icon: filled circle in the category color with a white icon. Decorative, the text label carries the meaning.
+const categoryTileClasses = {
+  medication: 'bg-medication text-white',
+  care: 'bg-care text-white',
+  appointment: 'bg-appointment text-white',
+  goal: 'bg-goal text-white',
+} as const
+
+// Each therapy goal gets its own fill color, cycling through the palette
+const goalFillClasses = ['bg-progress-1', 'bg-progress-2', 'bg-progress-3'] as const
+
+// Keep the target label inside the track near either end
+const targetLabelAlign = (target: number) =>
+  target >= 85 ? '-translate-x-full' : target <= 15 ? '' : '-translate-x-1/2'
+
+function CategoryIcon({
+  icon: Icon,
+  category,
+  size = 'md',
+}: {
+  icon: LucideIcon
+  category: keyof typeof categoryTileClasses
+  size?: 'sm' | 'md'
+}) {
+  const box = size === 'sm' ? 'h-7 w-7 rounded-full' : 'h-9 w-9 rounded-full'
+  const glyph = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'
+  return (
+    <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center ${box} ${categoryTileClasses[category]}`}>
+      <Icon className={glyph} strokeWidth={2.25} />
+    </span>
+  )
+}
+
+// Stat card hover/focus: the whole border turns the category color (3.8:1+ on the page, 4.6:1+ on the card)
+const statCardCategoryClasses = {
+  medication: 'border-t-medication hover:border-medication focus-visible:border-medication',
+  care: 'border-t-care hover:border-care focus-visible:border-care',
+  appointment: 'border-t-appointment hover:border-appointment focus-visible:border-appointment',
+  goal: 'border-t-goal hover:border-goal focus-visible:border-goal',
+} as const
+
+// Same-page jump from a stat card: smooth unless the user prefers reduced motion, then focus the section heading.
+// Ctrl/Cmd/Shift-click keeps the browser's default behavior.
+const jumpToSection = (e: React.MouseEvent<HTMLAnchorElement>, headingId: string) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+  const heading = document.getElementById(headingId)
+  if (!heading) return
+  e.preventDefault()
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  heading.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  heading.focus({ preventScroll: true })
+  window.history.replaceState(null, '', `#${headingId}`)
+}
+
+function StatCard({
+  label,
+  count,
+  icon,
+  category,
+  sectionId,
+  sectionTitle,
+}: {
+  label: string
+  count: number
+  icon: LucideIcon
+  category: keyof typeof categoryTileClasses
+  sectionId: string
+  sectionTitle: string
+}) {
+  return (
+    <a
+      href={`#${sectionId}`}
+      onClick={(e) => jumpToSection(e, sectionId)}
+      aria-label={`${label}: ${count}. Go to ${sectionTitle}`}
+      className={`block cursor-pointer bg-card rounded-xl border border-border border-t-4 p-4 shadow-card transition-[border-color,box-shadow] hover:shadow-lg focus-visible:shadow-lg ${statCardCategoryClasses[category]}`}
+    >
+      <div className="flex flex-col-reverse items-start gap-2 mb-1 sm:flex-row sm:justify-between">
+        <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+        <CategoryIcon icon={icon} category={category} />
+      </div>
+      <p className="text-[2rem] leading-none font-bold text-foreground">{count}</p>
+    </a>
+  )
+}
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+// Accessible modal dialog: moves focus in, keeps Tab inside, closes on Escape,
+// and returns focus to the element that opened it
+function Dialog({
+  labelledBy,
+  describedBy,
+  onClose,
+  className,
+  children,
+}: {
+  labelledBy: string
+  describedBy?: string
+  onClose: () => void
+  className: string
+  children: React.ReactNode
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    const dialog = dialogRef.current
+    const getFocusable = () =>
+      Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [])
+
+    ;(getFocusable()[0] ?? dialog)?.focus()
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const items = getFocusable()
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      previouslyFocused?.focus()
+    }
+  }, [])
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        tabIndex={-1}
+        className={className}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export default function DashboardPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
@@ -92,6 +299,7 @@ export default function DashboardPage() {
   // State for form data
   const [newMedication, setNewMedication] = useState({ name: '', dosage: '', frequency: '', purpose: '' })
   const [newAppointment, setNewAppointment] = useState({ type: '', provider: '', date: '', time: '' })
+  const [appointmentErrors, setAppointmentErrors] = useState<AppointmentErrors>({})
   const [newCareMember, setNewCareMember] = useState({ name: '', role: '' })
   
   // Child profile state
@@ -128,14 +336,14 @@ export default function DashboardPage() {
   ])
   
   const [appointments, setAppointments] = useState<Appointment[]>([
-    { id: '1', type: 'Pediatrician', provider: 'Family doctor', date: formatDisplayDate(daysFromToday(5)), time: '10:00 AM' },
-    { id: '2', type: 'Speech Therapy', provider: 'Speech therapist', date: formatDisplayDate(daysFromToday(12)), time: '2:00 PM' }
+    { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00' },
+    { id: '2', type: 'Speech Therapy', provider: 'Priya Haldane', date: toDateInputValue(daysFromToday(12)), time: '14:00' }
   ])
   
   const [careTeam, setCareTeam] = useState<CareTeamMember[]>([
-    { id: '1', name: 'Family doctor', role: 'Pediatrician', contact: 'Sample Clinic · 123-456-7890' },
-    { id: '2', name: 'Neurologist', role: 'Neurologist', contact: 'Sample Hospital · 123-456-7890' },
-    { id: '3', name: 'Speech therapist', role: 'Speech Therapist', contact: 'Sample Centre · 123-456-7890' }
+    { id: '1', name: 'Dr. Lena Ardent', role: 'Family physician', phone: '123-456-7890' },
+    { id: '2', name: 'Dr. Omar Vellacott', role: 'Neurologist', phone: '123-456-7890' },
+    { id: '3', name: 'Priya Haldane', role: 'Speech therapist', phone: '123-456-7890' }
   ])
 
   useEffect(() => {
@@ -156,8 +364,26 @@ export default function DashboardPage() {
     setShowAddMedication(false)
   }
 
+  const updateAppointmentField = (field: AppointmentField, value: string) => {
+    setNewAppointment({ ...newAppointment, [field]: value })
+    if (appointmentErrors[field]) setAppointmentErrors({ ...appointmentErrors, [field]: undefined })
+  }
+
+  const closeAppointmentDialog = () => {
+    setShowAddAppointment(false)
+    setAppointmentErrors({})
+  }
+
   const handleAddAppointment = (e: React.FormEvent) => {
     e.preventDefault()
+    const errors = validateAppointment(newAppointment)
+    const firstInvalid = (['type', 'provider', 'date', 'time'] as const).find((field) => errors[field])
+    if (firstInvalid) {
+      setAppointmentErrors(errors)
+      document.getElementById(`appointment-${firstInvalid}`)?.focus()
+      return
+    }
+    setAppointmentErrors({})
     const newApt = {
       id: Date.now().toString(),
       ...newAppointment
@@ -239,8 +465,8 @@ export default function DashboardPage() {
 
   if (status === 'loading') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-slate-600">Loading...</div>
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-muted-foreground">Loading...</div>
       </div>
     )
   }
@@ -250,23 +476,25 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
+      <DemoBanner />
+
       {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-sm">N</span>
+      <header className="bg-header text-header-foreground sticky top-0 z-50">
+        <div className="container mx-auto px-4 sm:px-6 py-2">
+          <div className="flex justify-between items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 shrink-0 bg-white rounded-lg flex items-center justify-center">
+                <span className="text-primary font-bold text-sm">N</span>
               </div>
-              <span className="font-semibold text-xl text-slate-900">NurKin</span>
-              <span className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">Family Record</span>
+              <span className="font-heading font-bold text-xl text-header-foreground">NurKin</span>
+              <span className="hidden sm:inline text-sm bg-white/15 text-header-foreground px-2 py-0.5 rounded">Family Record</span>
             </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-slate-600">{session.user?.name}</span>
+            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+              <span className="hidden sm:inline text-sm text-header-foreground">{session.user?.name}</span>
               <button
                 onClick={() => signOut({ callbackUrl: '/login' })}
-                className="text-sm text-slate-600 hover:text-slate-900 transition-colors"
+                className="inline-flex items-center min-h-11 px-3 rounded-lg text-sm font-medium text-header-foreground hover:bg-white/15 focus-visible:outline-white transition-colors"
               >
                 Sign out
               </button>
@@ -275,62 +503,60 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className="container mx-auto px-6 py-8">
+      <div className="container mx-auto px-4 sm:px-6 py-6">
         {/* Welcome Section */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-slate-900">Health Dashboard</h1>
-          <p className="text-slate-600 mt-1">Manage your family's health records in one place</p>
+        <div className="mb-6">
+          <h1 className="font-heading text-[1.75rem] leading-tight font-bold text-foreground">Health Dashboard</h1>
+          <p className="text-muted-foreground mt-1">Manage your family&apos;s health records in one place</p>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <p className="text-sm text-slate-500 mb-1">Active Medications</p>
-            <p className="text-3xl font-bold text-slate-900">{medications.length}</p>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <p className="text-sm text-slate-500 mb-1">Care Team</p>
-            <p className="text-3xl font-bold text-slate-900">{careTeam.length}</p>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <p className="text-sm text-slate-500 mb-1">Upcoming Appointments</p>
-            <p className="text-3xl font-bold text-slate-900">{appointments.length}</p>
-          </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <p className="text-sm text-slate-500 mb-1">Active Goals</p>
-            <p className="text-3xl font-bold text-slate-900">{therapyGoals.length}</p>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <StatCard label="Active Medications" count={medications.length} icon={Pill} category="medication" sectionId="medications-heading" sectionTitle="Current Medications" />
+          <StatCard label="Care Team" count={careTeam.length} icon={Users} category="care" sectionId="care-team-heading" sectionTitle="Care Team" />
+          <StatCard label="Upcoming Appointments" count={appointments.length} icon={CalendarDays} category="appointment" sectionId="appointments-heading" sectionTitle="Upcoming Appointments" />
+          <StatCard label="Active Goals" count={therapyGoals.length} icon={Target} category="goal" sectionId="goals-heading" sectionTitle="Therapy Goals" />
         </div>
 
         {/* Two Column Layout */}
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="grid lg:grid-cols-3 gap-6">
           {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
             {/* Child Profile */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-              <div className="p-6 border-b border-slate-200">
-                <h2 className="font-semibold text-slate-900">Child Profile</h2>
+            <div className="bg-card rounded-xl border border-border shadow-card">
+              <div className="px-4 sm:px-5 py-3 border-b border-border">
+                <h2 className="font-heading text-xl font-bold text-foreground">Child Profile</h2>
               </div>
-              <div className="p-6">
-                <div className="flex items-start justify-between">
+              <div className="p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900">{childProfile.name}</h3>
-                    <p className="text-slate-600 mt-1">Age: {childProfile.age} years • Blood Type: {childProfile.bloodType}</p>
+                    <h3 className="font-heading text-xl font-bold text-foreground">{childProfile.name}</h3>
+                    <p className="text-muted-foreground mt-1">Age: {childProfile.age} years • Blood Type: {childProfile.bloodType}</p>
                     <div className="flex gap-2 mt-3 flex-wrap">
                       {childProfile.diagnoses.map((diag, idx) => (
-                        <span key={idx} className="text-xs bg-accent text-accent-foreground px-2 py-1 rounded">
+                        <span key={idx} className="text-sm font-medium bg-allergy-tint text-allergy-ink px-2 py-1 rounded">
                           {diag}
                         </span>
                       ))}
                     </div>
                     <div className="mt-3">
-                      <p className="text-sm text-slate-500">Allergies:</p>
-                      <p className="text-sm text-slate-700">{childProfile.allergies.join(', ') || 'None'}</p>
+                      <p className="text-sm font-medium text-muted-foreground">Allergies:</p>
+                      {childProfile.allergies.length > 0 ? (
+                        <div className="flex gap-2 mt-1 flex-wrap">
+                          {childProfile.allergies.map((allergy, idx) => (
+                            <span key={idx} className="text-sm font-medium bg-allergy-tint text-allergy-ink px-2 py-1 rounded">
+                              {allergy}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-base text-foreground">None</p>
+                      )}
                     </div>
                   </div>
                   <button
                     onClick={openEditModal}
-                    className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
+                    className="inline-flex items-center justify-center min-h-11 min-w-11 px-4 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                   >
                     Edit
                   </button>
@@ -339,23 +565,26 @@ export default function DashboardPage() {
             </div>
 
             {/* Medications */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-              <div className="p-6 border-b border-slate-200 flex justify-between items-center">
-                <h2 className="font-semibold text-slate-900">Current Medications</h2>
+            <div className="bg-card rounded-xl border border-border border-t-4 border-t-medication shadow-card">
+              <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
+                <h2 id="medications-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                  <CategoryIcon icon={Pill} category="medication" size="sm" />
+                  Current Medications
+                </h2>
                 <button
                   onClick={() => setShowAddMedication(true)}
-                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="inline-flex items-center justify-center min-h-11 min-w-11 px-4 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   + Add
                 </button>
               </div>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-border">
                 {medications.map((med) => (
-                  <div key={med.id} className="p-6">
+                  <div key={med.id} className="px-4 sm:px-5 py-3">
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className="font-medium text-slate-900">{med.name}</p>
-                        <p className="text-sm text-slate-600 mt-1">{med.dosage} • {med.frequency} • {med.purpose}</p>
+                        <p className="font-medium text-foreground">{med.name}</p>
+                        <p className="text-base text-muted-foreground mt-1">{med.dosage} • {med.frequency} • {med.purpose}</p>
                       </div>
                     </div>
                   </div>
@@ -364,28 +593,32 @@ export default function DashboardPage() {
             </div>
 
             {/* Upcoming Appointments */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-              <div className="p-6 border-b border-slate-200 flex justify-between items-center">
-                <h2 className="font-semibold text-slate-900">Upcoming Appointments</h2>
+            <div className="bg-card rounded-xl border border-border border-t-4 border-t-appointment shadow-card">
+              <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
+                <h2 id="appointments-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                  <CategoryIcon icon={CalendarDays} category="appointment" size="sm" />
+                  Upcoming Appointments
+                </h2>
                 <button
                   onClick={() => setShowAddAppointment(true)}
-                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="inline-flex items-center justify-center min-h-11 min-w-11 px-4 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   + Schedule
                 </button>
               </div>
-              <div className="divide-y divide-slate-200">
-                {appointments.map((apt) => (
-                  <div key={apt.id} className="p-6">
-                    <div className="flex justify-between items-start">
+              <div className="divide-y divide-border">
+                {[...appointments]
+                  .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
+                  .map((apt) => (
+                  <div key={apt.id} className="px-4 sm:px-5 py-3">
+                    <div className="flex justify-between items-start gap-3">
                       <div>
-                        <p className="font-medium text-slate-900">{apt.type}</p>
-                        <p className="text-sm text-slate-600 mt-1">with {apt.provider}</p>
+                        <p className="font-semibold text-foreground">{apt.type}</p>
+                        <p className="text-base text-muted-foreground mt-1">with {apt.provider}</p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-sm font-medium text-slate-900">{apt.date}</p>
-                        <p className="text-xs text-slate-500">{apt.time}</p>
-                      </div>
+                      <time dateTime={`${apt.date}T${apt.time}`} className="shrink-0 text-right text-sm font-medium text-foreground">
+                        {formatAppointment(apt.date, apt.time)}
+                      </time>
                     </div>
                   </div>
                 ))}
@@ -396,28 +629,54 @@ export default function DashboardPage() {
           {/* Right Column */}
           <div className="space-y-6">
             {/* Therapy Goals */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-              <div className="p-6 border-b border-slate-200 flex justify-between items-center">
-                <h2 className="font-semibold text-slate-900">Therapy Goals</h2>
+            <div className="bg-card rounded-xl border border-border border-t-4 border-t-goal shadow-card">
+              <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
+                <h2 id="goals-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                  <CategoryIcon icon={Target} category="goal" size="sm" />
+                  Therapy Goals
+                </h2>
                 <button
                   onClick={openUpdateGoalsModal}
-                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="inline-flex items-center justify-center min-h-11 min-w-11 px-4 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   Update
                 </button>
               </div>
-              <div className="p-6 space-y-4">
-                {therapyGoals.map((goal) => (
+              <div className="p-4 sm:p-5 space-y-4">
+                {therapyGoals.map((goal, index) => (
                   <div key={goal.id}>
-                    <div className="flex justify-between text-sm mb-2">
-                      <span className="text-slate-700">{goal.description}</span>
-                      <span className="text-slate-500">{goal.currentLevel}% → {goal.targetLevel}%</span>
+                    <div className="flex justify-between items-baseline gap-4 mb-2">
+                      <span id={`goal-label-${goal.id}`} className="text-base text-foreground">{goal.description}</span>
+                      <span className="text-base font-bold text-foreground">{goal.currentLevel}%</span>
                     </div>
-                    <div className="w-full bg-slate-200 rounded-full h-2">
-                      <div 
-                        className="bg-primary h-2 rounded-full transition-all duration-500" 
-                        style={{ width: `${goal.currentLevel}%` }}
+                    <div className="relative pb-7">
+                      <div
+                        role="progressbar"
+                        aria-labelledby={`goal-label-${goal.id}`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={goal.currentLevel}
+                        aria-valuetext={`${goal.currentLevel}% complete, target ${goal.targetLevel}%`}
+                        className="w-full h-3 bg-progress-track border border-progress-track-border rounded-full overflow-hidden"
+                      >
+                        <div
+                          className={`${goalFillClasses[index % goalFillClasses.length]} h-full rounded-full transition-all duration-500`}
+                          style={{ width: `${goal.currentLevel}%` }}
+                        ></div>
+                      </div>
+                      {/* Target marker: visual only, the target is in the progress bar's accessible value */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute -top-[3px] h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-white"
+                        style={{ left: `${goal.targetLevel}%` }}
                       ></div>
+                      <span
+                        aria-hidden="true"
+                        className={`absolute top-4 whitespace-nowrap text-sm text-muted-foreground ${targetLabelAlign(goal.targetLevel)}`}
+                        style={{ left: `${goal.targetLevel}%` }}
+                      >
+                        Target {goal.targetLevel}%
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -425,21 +684,27 @@ export default function DashboardPage() {
             </div>
 
             {/* Care Team */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-              <div className="p-6 border-b border-slate-200 flex justify-between items-center">
-                <h2 className="font-semibold text-slate-900">Care Team</h2>
+            <div className="bg-card rounded-xl border border-border border-t-4 border-t-care shadow-card">
+              <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
+                <h2 id="care-team-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                  <CategoryIcon icon={Users} category="care" size="sm" />
+                  Care Team
+                </h2>
                 <button
                   onClick={() => setShowAddCareTeam(true)}
-                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="inline-flex items-center justify-center min-h-11 min-w-11 px-4 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   + Add
                 </button>
               </div>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-border">
                 {careTeam.map((member) => (
-                  <div key={member.id} className="p-6">
-                    <p className="font-medium text-slate-900">{member.name}</p>
-                    <p className="text-sm text-slate-600 mt-1">{member.contact ?? member.role}</p>
+                  <div key={member.id} className="px-4 sm:px-5 py-3">
+                    <p className="font-semibold text-foreground">{member.role}</p>
+                    <p className="text-base text-muted-foreground mt-1">
+                      {member.name}
+                      {member.phone && <> · <span className="whitespace-nowrap">{member.phone}</span></>}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -450,199 +715,253 @@ export default function DashboardPage() {
 
       {/* Add Medication Modal */}
       {showAddMedication && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-semibold text-slate-900">Add Medication</h2>
+        <Dialog labelledBy="add-medication-title" onClose={() => setShowAddMedication(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)]">
+            <div className="px-5 py-4 border-b border-border">
+              <h2 id="add-medication-title" className="font-heading text-xl font-bold text-foreground">Add Medication</h2>
             </div>
-            <form onSubmit={handleAddMedication} className="p-6 space-y-4">
+            <form onSubmit={handleAddMedication} className="p-5 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Medication Name</label>
+                <label htmlFor="medication-name" className="block text-sm font-medium text-foreground mb-1">Medication Name</label>
                 <input
+                  id="medication-name"
                   type="text"
                   required
                   value={newMedication.name}
                   onChange={(e) => setNewMedication({ ...newMedication, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Melatonin"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Dosage</label>
+                <label htmlFor="medication-dosage" className="block text-sm font-medium text-foreground mb-1">Dosage</label>
                 <input
+                  id="medication-dosage"
                   type="text"
                   required
                   value={newMedication.dosage}
                   onChange={(e) => setNewMedication({ ...newMedication, dosage: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., 2mg"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Frequency</label>
+                <label htmlFor="medication-frequency" className="block text-sm font-medium text-foreground mb-1">Frequency</label>
                 <input
+                  id="medication-frequency"
                   type="text"
                   required
                   value={newMedication.frequency}
                   onChange={(e) => setNewMedication({ ...newMedication, frequency: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Bedtime"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Purpose</label>
+                <label htmlFor="medication-purpose" className="block text-sm font-medium text-foreground mb-1">Purpose</label>
                 <input
+                  id="medication-purpose"
                   type="text"
                   required
                   value={newMedication.purpose}
                   onChange={(e) => setNewMedication({ ...newMedication, purpose: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Sleep support"
                 />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save</button>
-                <button type="button" onClick={() => setShowAddMedication(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
+                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save</button>
+                <button type="button" onClick={() => setShowAddMedication(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Add Appointment Modal */}
       {showAddAppointment && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-semibold text-slate-900">Schedule Appointment</h2>
+        <Dialog labelledBy="add-appointment-title" onClose={closeAppointmentDialog} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)]">
+            <div className="px-5 py-4 border-b border-border">
+              <h2 id="add-appointment-title" className="font-heading text-xl font-bold text-foreground">Schedule Appointment</h2>
             </div>
-            <form onSubmit={handleAddAppointment} className="p-6 space-y-4">
+            <form onSubmit={handleAddAppointment} noValidate className="p-5 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Appointment Type</label>
+                <label htmlFor="appointment-type" className="block text-sm font-medium text-foreground mb-1">Appointment Type</label>
                 <input
+                  id="appointment-type"
                   type="text"
                   required
+                  aria-invalid={appointmentErrors.type ? true : undefined}
+                  aria-describedby={appointmentErrors.type ? 'appointment-type-error' : undefined}
                   value={newAppointment.type}
-                  onChange={(e) => setNewAppointment({ ...newAppointment, type: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  onChange={(e) => updateAppointmentField('type', e.target.value)}
+                  className="w-full min-h-11 px-3 py-2 bg-card text-foreground border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring aria-invalid:border-red-800 aria-invalid:ring-1 aria-invalid:ring-red-800"
                   placeholder="e.g., Pediatrician, Dentist, Therapy"
                 />
+                {appointmentErrors.type && (
+                  <p id="appointment-type-error" className="mt-1 text-sm font-medium text-red-800">
+                    {appointmentErrors.type}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Provider Name</label>
+                <label htmlFor="appointment-provider" className="block text-sm font-medium text-foreground mb-1">Provider Name</label>
                 <input
+                  id="appointment-provider"
                   type="text"
                   required
+                  aria-invalid={appointmentErrors.provider ? true : undefined}
+                  aria-describedby={appointmentErrors.provider ? 'appointment-provider-error' : undefined}
                   value={newAppointment.provider}
-                  onChange={(e) => setNewAppointment({ ...newAppointment, provider: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Family doctor"
+                  onChange={(e) => updateAppointmentField('provider', e.target.value)}
+                  className="w-full min-h-11 px-3 py-2 bg-card text-foreground border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring aria-invalid:border-red-800 aria-invalid:ring-1 aria-invalid:ring-red-800"
+                  placeholder="e.g., Dr. Lena Ardent"
                 />
+                {appointmentErrors.provider && (
+                  <p id="appointment-provider-error" className="mt-1 text-sm font-medium text-red-800">
+                    {appointmentErrors.provider}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Date</label>
+                <label htmlFor="appointment-date" className="block text-sm font-medium text-foreground mb-1">Date</label>
+                <div role="group" aria-label="Quick date choices" className="flex gap-2 mb-2">
+                  {quickDateChoices.map(({ label, days }) => {
+                    const value = toDateInputValue(daysFromToday(days))
+                    const selected = newAppointment.date === value
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => updateAppointmentField('date', value)}
+                        className={`min-h-11 px-4 rounded-lg border text-sm font-medium transition-colors ${
+                          selected
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-card text-foreground border-input hover:bg-secondary'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
                 <input
-                  type="text"
+                  id="appointment-date"
+                  type="date"
                   required
+                  min={toDateInputValue(new Date())}
+                  aria-invalid={appointmentErrors.date ? true : undefined}
+                  aria-describedby={appointmentErrors.date ? 'appointment-date-error' : undefined}
                   value={newAppointment.date}
-                  onChange={(e) => setNewAppointment({ ...newAppointment, date: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder={`e.g., ${formatDisplayDate(daysFromToday(21))}`}
+                  onChange={(e) => updateAppointmentField('date', e.target.value)}
+                  className="w-full min-h-11 px-3 py-2 bg-card text-foreground border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring aria-invalid:border-red-800 aria-invalid:ring-1 aria-invalid:ring-red-800"
                 />
+                {appointmentErrors.date && (
+                  <p id="appointment-date-error" className="mt-1 text-sm font-medium text-red-800">
+                    {appointmentErrors.date}
+                  </p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Time</label>
+                <label htmlFor="appointment-time" className="block text-sm font-medium text-foreground mb-1">Time</label>
                 <input
-                  type="text"
+                  id="appointment-time"
+                  type="time"
                   required
+                  aria-invalid={appointmentErrors.time ? true : undefined}
+                  aria-describedby={appointmentErrors.time ? 'appointment-time-error' : undefined}
                   value={newAppointment.time}
-                  onChange={(e) => setNewAppointment({ ...newAppointment, time: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., 3:00 PM"
+                  onChange={(e) => updateAppointmentField('time', e.target.value)}
+                  className="w-full min-h-11 px-3 py-2 bg-card text-foreground border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring aria-invalid:border-red-800 aria-invalid:ring-1 aria-invalid:ring-red-800"
                 />
+                {appointmentErrors.time && (
+                  <p id="appointment-time-error" className="mt-1 text-sm font-medium text-red-800">
+                    {appointmentErrors.time}
+                  </p>
+                )}
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save</button>
-                <button type="button" onClick={() => setShowAddAppointment(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
+                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save</button>
+                <button type="button" onClick={closeAppointmentDialog} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Add Care Team Modal */}
       {showAddCareTeam && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-semibold text-slate-900">Add Care Team Member</h2>
+        <Dialog labelledBy="add-care-team-title" onClose={() => setShowAddCareTeam(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)]">
+            <div className="px-5 py-4 border-b border-border">
+              <h2 id="add-care-team-title" className="font-heading text-xl font-bold text-foreground">Add Care Team Member</h2>
             </div>
-            <form onSubmit={handleAddCareTeam} className="p-6 space-y-4">
+            <form onSubmit={handleAddCareTeam} className="p-5 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                <label htmlFor="care-member-name" className="block text-sm font-medium text-foreground mb-1">Full Name</label>
                 <input
+                  id="care-member-name"
                   type="text"
                   required
                   value={newCareMember.name}
                   onChange={(e) => setNewCareMember({ ...newCareMember, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Neurologist"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="e.g., Dr. Omar Vellacott"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Role / Specialty</label>
+                <label htmlFor="care-member-role" className="block text-sm font-medium text-foreground mb-1">Role / Specialty</label>
                 <input
+                  id="care-member-role"
                   type="text"
                   required
                   value={newCareMember.role}
                   onChange={(e) => setNewCareMember({ ...newCareMember, role: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Occupational Therapist"
                 />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save</button>
-                <button type="button" onClick={() => setShowAddCareTeam(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
+                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save</button>
+                <button type="button" onClick={() => setShowAddCareTeam(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Edit Profile Modal */}
       {showEditProfile && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-semibold text-slate-900">Edit Child Profile</h2>
+        <Dialog labelledBy="edit-profile-title" onClose={() => setShowEditProfile(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto">
+            <div className="px-5 py-4 border-b border-border">
+              <h2 id="edit-profile-title" className="font-heading text-xl font-bold text-foreground">Edit Child Profile</h2>
             </div>
-            <form onSubmit={handleEditProfile} className="p-6 space-y-4">
+            <form onSubmit={handleEditProfile} className="p-5 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Child's Full Name</label>
+                <label htmlFor="child-name" className="block text-sm font-medium text-foreground mb-1">Child&apos;s Full Name</label>
                 <input
+                  id="child-name"
                   type="text"
                   required
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Birth Date</label>
+                <label htmlFor="child-birth-date" className="block text-sm font-medium text-foreground mb-1">Birth Date</label>
                 <input
+                  id="child-birth-date"
                   type="date"
                   required
                   value={editForm.birthDate}
                   onChange={(e) => setEditForm({ ...editForm, birthDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Blood Type</label>
+                <label htmlFor="child-blood-type" className="block text-sm font-medium text-foreground mb-1">Blood Type</label>
                 <select
+                  id="child-blood-type"
                   value={editForm.bloodType}
                   onChange={(e) => setEditForm({ ...editForm, bloodType: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="A+">A+</option>
                   <option value="A-">A-</option>
@@ -655,60 +974,61 @@ export default function DashboardPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Allergies (comma separated)</label>
+                <label htmlFor="child-allergies" className="block text-sm font-medium text-foreground mb-1">Allergies (comma separated)</label>
                 <input
+                  id="child-allergies"
                   type="text"
                   value={editForm.allergies}
                   onChange={(e) => setEditForm({ ...editForm, allergies: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Penicillin, Peanuts, Latex"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Add New Diagnosis (optional)</label>
+                <label htmlFor="child-new-diagnosis" className="block text-sm font-medium text-foreground mb-1">Add New Diagnosis (optional)</label>
                 <input
+                  id="child-new-diagnosis"
                   type="text"
                   value={editForm.newDiagnosis}
                   onChange={(e) => setEditForm({ ...editForm, newDiagnosis: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., ADHD, Sensory Processing Disorder"
                 />
               </div>
               <div className="pt-2">
-                <p className="text-sm text-slate-500 mb-2">Current Diagnoses:</p>
+                <p className="text-sm font-medium text-muted-foreground mb-2">Current Diagnoses:</p>
                 <div className="flex gap-2 flex-wrap">
                   {childProfile.diagnoses.map((diag, idx) => (
-                    <span key={idx} className="text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded">
+                    <span key={idx} className="text-sm font-medium bg-allergy-tint text-allergy-ink px-2 py-1 rounded">
                       {diag}
                     </span>
                   ))}
                 </div>
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save Changes</button>
-                <button type="button" onClick={() => setShowEditProfile(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
+                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save Changes</button>
+                <button type="button" onClick={() => setShowEditProfile(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Update Goals Modal */}
       {showUpdateGoals && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-semibold text-slate-900">Update Therapy Goals</h2>
-              <p className="text-sm text-slate-500 mt-1">Adjust the progress percentage for each goal</p>
+        <Dialog labelledBy="update-goals-title" describedBy="update-goals-description" onClose={() => setShowUpdateGoals(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto">
+            <div className="px-5 py-4 border-b border-border">
+              <h2 id="update-goals-title" className="font-heading text-xl font-bold text-foreground">Update Therapy Goals</h2>
+              <p id="update-goals-description" className="text-sm text-muted-foreground mt-1">Adjust the progress percentage for each goal</p>
             </div>
-            <form onSubmit={handleUpdateGoals} className="p-6 space-y-6">
+            <form onSubmit={handleUpdateGoals} className="p-5 space-y-5">
               {therapyGoals.map((goal) => (
                 <div key={goal.id}>
                   <div className="flex justify-between text-sm mb-2">
-                    <label className="font-medium text-slate-700">{goal.description}</label>
+                    <label htmlFor={`goal-progress-${goal.id}`} className="font-medium text-foreground">{goal.description}</label>
                     <span className="text-primary font-medium">{goalUpdates[goal.id] || goal.currentLevel}%</span>
                   </div>
                   <input
+                    id={`goal-progress-${goal.id}`}
                     type="range"
                     min="0"
                     max={goal.targetLevel}
@@ -717,21 +1037,20 @@ export default function DashboardPage() {
                       ...goalUpdates,
                       [goal.id]: parseInt(e.target.value)
                     })}
-                    className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-primary"
+                    className="w-full h-11 cursor-pointer accent-primary"
                   />
-                  <div className="flex justify-between text-xs text-slate-400 mt-1">
+                  <div className="flex justify-between text-sm text-muted-foreground mt-1">
                     <span>0%</span>
                     <span>Target: {goal.targetLevel}%</span>
                   </div>
                 </div>
               ))}
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save Progress</button>
-                <button type="button" onClick={() => setShowUpdateGoals(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
+                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save Progress</button>
+                <button type="button" onClick={() => setShowUpdateGoals(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )
