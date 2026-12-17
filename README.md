@@ -4,7 +4,7 @@
 
 NurKin explores how parents and caregivers could keep a child's medications, appointments, therapy goals and care team in one dashboard, so nothing important gets lost between doctors, therapists and specialists.
 
-[Live Demo](https://health-wellness-psi.vercel.app/) · [Case Study](https://www.mahsa.website/Health-Wellness_Case_Study.pdf) · [Portfolio](https://www.mahsa.website/projects/health-wellness)
+[Live Demo](https://nurkin.mahsa.website) · [Case Study](docs/NurKin-UX-Case-Study.pdf) · [Portfolio](https://www.mahsa.website/projects/nurkin)
 
 ---
 
@@ -46,7 +46,7 @@ NurKin is a working, clickable prototype of the experience. I took it from UX re
 | **Email** | `parent@example.com` |
 | **Password** | `password123` |
 
-The same login works on the [live demo](https://health-wellness-psi.vercel.app/) and on a local install.
+The same login works on the [live demo](https://nurkin.mahsa.website) and on a local install.
 
 ## Tech Stack
 
@@ -147,6 +147,11 @@ types/next-auth.d.ts             Session type extensions
 - **Sign-up**: let new families create accounts instead of relying on the seeded demo account.
 - **Login rate limiting**: limit repeated failed sign-in attempts to slow down password guessing.
 
+## Case Study
+
+- [Read the UX case study (PDF)](docs/NurKin-UX-Case-Study.pdf)
+- [Project page on my portfolio](https://www.mahsa.website/projects/nurkin)
+
 ## My Role
 
 I owned this project end to end: UX research, sketches, wireframes and UI design, then front-end development, authentication, database design and deployment.
@@ -158,4 +163,4 @@ I owned this project end to end: UX research, sketches, wireframes and UI design
 
 ---
 
-© 2026 Mahsa Khakpour. All rights reserved.
+© Mahsa Khakpour. All rights reserved. No part of this code, its designs, case study or other materials may be copied or used without my written permission.
