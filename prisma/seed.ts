@@ -3,6 +3,20 @@ import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
+// Sample dates are relative to today so the demo data never goes stale
+const daysFromToday = (days: number) => {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return date
+}
+
+// Sample child is always 6 years and 4 months old
+const sampleBirthDate = () => {
+  const date = new Date()
+  date.setFullYear(date.getFullYear() - 6, date.getMonth() - 4)
+  return date
+}
+
 async function main() {
   const hashedPassword = await bcrypt.hash('password123', 10)
   
@@ -11,7 +25,7 @@ async function main() {
     update: {},
     create: {
       email: 'parent@example.com',
-      name: 'Sarah Johnson',
+      name: 'Parent',
       password: hashedPassword,
       role: 'PARENT',
     },
@@ -19,8 +33,8 @@ async function main() {
 
   const child = await prisma.child.create({
     data: {
-      name: 'Alex Johnson',
-      birthDate: new Date('2019-05-15'),
+      name: 'Child',
+      birthDate: sampleBirthDate(),
       diagnoses: JSON.stringify(['Autism Spectrum Disorder', 'Speech Delay']),
       bloodType: 'O+',
       allergies: JSON.stringify(['Penicillin']),
@@ -35,7 +49,7 @@ async function main() {
         dosage: '2mg',
         frequency: 'Bedtime',
         purpose: 'Sleep support',
-        startDate: new Date('2024-01-15'),
+        startDate: daysFromToday(-330),
         childId: child.id,
       },
     ],

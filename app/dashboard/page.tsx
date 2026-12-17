@@ -34,6 +34,7 @@ interface CareTeamMember {
   id: string
   name: string
   role: string
+  contact?: string
 }
 
 interface TherapyGoal {
@@ -42,6 +43,40 @@ interface TherapyGoal {
   currentLevel: number
   targetLevel: number
 }
+
+// Sample dates are relative to today so the demo data never goes stale
+const daysFromToday = (days: number) => {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return date
+}
+
+const formatDisplayDate = (date: Date) =>
+  date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+
+const toDateInputValue = (date: Date) => {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+const calculateAge = (birthDate: string) => {
+  const birthDateObj = new Date(birthDate)
+  const today = new Date()
+  let age = today.getFullYear() - birthDateObj.getFullYear()
+  const monthDiff = today.getMonth() - birthDateObj.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDateObj.getDate())) {
+    age--
+  }
+  return age
+}
+
+// Sample child is always 6 years and 4 months old
+const sampleBirthDate = (() => {
+  const date = new Date()
+  date.setFullYear(date.getFullYear() - 6, date.getMonth() - 4)
+  return toDateInputValue(date)
+})()
 
 export default function DashboardPage() {
   const { data: session, status } = useSession()
@@ -62,9 +97,9 @@ export default function DashboardPage() {
   // Child profile state
   const [childProfile, setChildProfile] = useState<ChildData>({
     id: '1',
-    name: 'Alex Johnson',
-    birthDate: '2019-05-15',
-    age: 6,
+    name: 'Child',
+    birthDate: sampleBirthDate,
+    age: calculateAge(sampleBirthDate),
     diagnoses: ['Autism Spectrum Disorder', 'Speech Delay'],
     bloodType: 'O+',
     allergies: ['Penicillin']
@@ -93,14 +128,14 @@ export default function DashboardPage() {
   ])
   
   const [appointments, setAppointments] = useState<Appointment[]>([
-    { id: '1', type: 'Pediatrician', provider: 'Dr. Sarah Smith', date: 'March 15, 2025', time: '10:00 AM' },
-    { id: '2', type: 'Speech Therapy', provider: 'Sarah Johnson', date: 'March 18, 2025', time: '2:00 PM' }
+    { id: '1', type: 'Pediatrician', provider: 'Family doctor', date: formatDisplayDate(daysFromToday(5)), time: '10:00 AM' },
+    { id: '2', type: 'Speech Therapy', provider: 'Speech therapist', date: formatDisplayDate(daysFromToday(12)), time: '2:00 PM' }
   ])
   
   const [careTeam, setCareTeam] = useState<CareTeamMember[]>([
-    { id: '1', name: 'Dr. Sarah Smith', role: 'Pediatrician' },
-    { id: '2', name: 'Dr. Michael Jones', role: 'Neurologist' },
-    { id: '3', name: 'Sarah Johnson', role: 'Speech Therapist' }
+    { id: '1', name: 'Family doctor', role: 'Pediatrician', contact: 'Sample Clinic · 123-456-7890' },
+    { id: '2', name: 'Neurologist', role: 'Neurologist', contact: 'Sample Hospital · 123-456-7890' },
+    { id: '3', name: 'Speech therapist', role: 'Speech Therapist', contact: 'Sample Centre · 123-456-7890' }
   ])
 
   useEffect(() => {
@@ -146,13 +181,7 @@ export default function DashboardPage() {
   const handleEditProfile = (e: React.FormEvent) => {
     e.preventDefault()
     
-    const birthDateObj = new Date(editForm.birthDate)
-    const today = new Date()
-    let age = today.getFullYear() - birthDateObj.getFullYear()
-    const monthDiff = today.getMonth() - birthDateObj.getMonth()
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDateObj.getDate())) {
-      age--
-    }
+    const age = calculateAge(editForm.birthDate)
     
     const allergiesArray = editForm.allergies.split(',').map(a => a.trim()).filter(a => a)
     
@@ -227,7 +256,7 @@ export default function DashboardPage() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-teal-600 rounded-lg flex items-center justify-center">
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
                 <span className="text-white font-bold text-sm">N</span>
               </div>
               <span className="font-semibold text-xl text-slate-900">NurKin</span>
@@ -289,7 +318,7 @@ export default function DashboardPage() {
                     <p className="text-slate-600 mt-1">Age: {childProfile.age} years • Blood Type: {childProfile.bloodType}</p>
                     <div className="flex gap-2 mt-3 flex-wrap">
                       {childProfile.diagnoses.map((diag, idx) => (
-                        <span key={idx} className="text-xs bg-teal-50 text-teal-700 px-2 py-1 rounded">
+                        <span key={idx} className="text-xs bg-accent text-accent-foreground px-2 py-1 rounded">
                           {diag}
                         </span>
                       ))}
@@ -301,7 +330,7 @@ export default function DashboardPage() {
                   </div>
                   <button
                     onClick={openEditModal}
-                    className="text-sm bg-teal-600 text-white px-3 py-1 rounded-lg hover:bg-teal-700 transition-colors"
+                    className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
                   >
                     Edit
                   </button>
@@ -315,7 +344,7 @@ export default function DashboardPage() {
                 <h2 className="font-semibold text-slate-900">Current Medications</h2>
                 <button
                   onClick={() => setShowAddMedication(true)}
-                  className="text-sm bg-teal-600 text-white px-3 py-1 rounded-lg hover:bg-teal-700 transition-colors"
+                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   + Add
                 </button>
@@ -340,7 +369,7 @@ export default function DashboardPage() {
                 <h2 className="font-semibold text-slate-900">Upcoming Appointments</h2>
                 <button
                   onClick={() => setShowAddAppointment(true)}
-                  className="text-sm bg-teal-600 text-white px-3 py-1 rounded-lg hover:bg-teal-700 transition-colors"
+                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   + Schedule
                 </button>
@@ -372,7 +401,7 @@ export default function DashboardPage() {
                 <h2 className="font-semibold text-slate-900">Therapy Goals</h2>
                 <button
                   onClick={openUpdateGoalsModal}
-                  className="text-sm bg-teal-600 text-white px-3 py-1 rounded-lg hover:bg-teal-700 transition-colors"
+                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   Update
                 </button>
@@ -386,7 +415,7 @@ export default function DashboardPage() {
                     </div>
                     <div className="w-full bg-slate-200 rounded-full h-2">
                       <div 
-                        className="bg-teal-600 h-2 rounded-full transition-all duration-500" 
+                        className="bg-primary h-2 rounded-full transition-all duration-500" 
                         style={{ width: `${goal.currentLevel}%` }}
                       ></div>
                     </div>
@@ -401,7 +430,7 @@ export default function DashboardPage() {
                 <h2 className="font-semibold text-slate-900">Care Team</h2>
                 <button
                   onClick={() => setShowAddCareTeam(true)}
-                  className="text-sm bg-teal-600 text-white px-3 py-1 rounded-lg hover:bg-teal-700 transition-colors"
+                  className="text-sm bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   + Add
                 </button>
@@ -410,7 +439,7 @@ export default function DashboardPage() {
                 {careTeam.map((member) => (
                   <div key={member.id} className="p-6">
                     <p className="font-medium text-slate-900">{member.name}</p>
-                    <p className="text-sm text-slate-600 mt-1">{member.role}</p>
+                    <p className="text-sm text-slate-600 mt-1">{member.contact ?? member.role}</p>
                   </div>
                 ))}
               </div>
@@ -434,7 +463,7 @@ export default function DashboardPage() {
                   required
                   value={newMedication.name}
                   onChange={(e) => setNewMedication({ ...newMedication, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Melatonin"
                 />
               </div>
@@ -445,7 +474,7 @@ export default function DashboardPage() {
                   required
                   value={newMedication.dosage}
                   onChange={(e) => setNewMedication({ ...newMedication, dosage: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., 2mg"
                 />
               </div>
@@ -456,7 +485,7 @@ export default function DashboardPage() {
                   required
                   value={newMedication.frequency}
                   onChange={(e) => setNewMedication({ ...newMedication, frequency: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Bedtime"
                 />
               </div>
@@ -467,12 +496,12 @@ export default function DashboardPage() {
                   required
                   value={newMedication.purpose}
                   onChange={(e) => setNewMedication({ ...newMedication, purpose: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Sleep support"
                 />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-teal-600 text-white py-2 rounded-lg hover:bg-teal-700">Save</button>
+                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save</button>
                 <button type="button" onClick={() => setShowAddMedication(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
               </div>
             </form>
@@ -495,7 +524,7 @@ export default function DashboardPage() {
                   required
                   value={newAppointment.type}
                   onChange={(e) => setNewAppointment({ ...newAppointment, type: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Pediatrician, Dentist, Therapy"
                 />
               </div>
@@ -506,8 +535,8 @@ export default function DashboardPage() {
                   required
                   value={newAppointment.provider}
                   onChange={(e) => setNewAppointment({ ...newAppointment, provider: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  placeholder="e.g., Dr. Smith"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="e.g., Family doctor"
                 />
               </div>
               <div>
@@ -517,8 +546,8 @@ export default function DashboardPage() {
                   required
                   value={newAppointment.date}
                   onChange={(e) => setNewAppointment({ ...newAppointment, date: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  placeholder="e.g., April 10, 2025"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder={`e.g., ${formatDisplayDate(daysFromToday(21))}`}
                 />
               </div>
               <div>
@@ -528,12 +557,12 @@ export default function DashboardPage() {
                   required
                   value={newAppointment.time}
                   onChange={(e) => setNewAppointment({ ...newAppointment, time: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., 3:00 PM"
                 />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-teal-600 text-white py-2 rounded-lg hover:bg-teal-700">Save</button>
+                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save</button>
                 <button type="button" onClick={() => setShowAddAppointment(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
               </div>
             </form>
@@ -556,8 +585,8 @@ export default function DashboardPage() {
                   required
                   value={newCareMember.name}
                   onChange={(e) => setNewCareMember({ ...newCareMember, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  placeholder="e.g., Dr. Emily Brown"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="e.g., Neurologist"
                 />
               </div>
               <div>
@@ -567,12 +596,12 @@ export default function DashboardPage() {
                   required
                   value={newCareMember.role}
                   onChange={(e) => setNewCareMember({ ...newCareMember, role: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Occupational Therapist"
                 />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-teal-600 text-white py-2 rounded-lg hover:bg-teal-700">Save</button>
+                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save</button>
                 <button type="button" onClick={() => setShowAddCareTeam(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
               </div>
             </form>
@@ -595,7 +624,7 @@ export default function DashboardPage() {
                   required
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <div>
@@ -605,7 +634,7 @@ export default function DashboardPage() {
                   required
                   value={editForm.birthDate}
                   onChange={(e) => setEditForm({ ...editForm, birthDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
               <div>
@@ -613,7 +642,7 @@ export default function DashboardPage() {
                 <select
                   value={editForm.bloodType}
                   onChange={(e) => setEditForm({ ...editForm, bloodType: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="A+">A+</option>
                   <option value="A-">A-</option>
@@ -631,7 +660,7 @@ export default function DashboardPage() {
                   type="text"
                   value={editForm.allergies}
                   onChange={(e) => setEditForm({ ...editForm, allergies: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., Penicillin, Peanuts, Latex"
                 />
               </div>
@@ -641,7 +670,7 @@ export default function DashboardPage() {
                   type="text"
                   value={editForm.newDiagnosis}
                   onChange={(e) => setEditForm({ ...editForm, newDiagnosis: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="e.g., ADHD, Sensory Processing Disorder"
                 />
               </div>
@@ -656,7 +685,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-teal-600 text-white py-2 rounded-lg hover:bg-teal-700">Save Changes</button>
+                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save Changes</button>
                 <button type="button" onClick={() => setShowEditProfile(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
               </div>
             </form>
@@ -677,7 +706,7 @@ export default function DashboardPage() {
                 <div key={goal.id}>
                   <div className="flex justify-between text-sm mb-2">
                     <label className="font-medium text-slate-700">{goal.description}</label>
-                    <span className="text-teal-600 font-medium">{goalUpdates[goal.id] || goal.currentLevel}%</span>
+                    <span className="text-primary font-medium">{goalUpdates[goal.id] || goal.currentLevel}%</span>
                   </div>
                   <input
                     type="range"
@@ -688,7 +717,7 @@ export default function DashboardPage() {
                       ...goalUpdates,
                       [goal.id]: parseInt(e.target.value)
                     })}
-                    className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600"
+                    className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-primary"
                   />
                   <div className="flex justify-between text-xs text-slate-400 mt-1">
                     <span>0%</span>
@@ -697,7 +726,7 @@ export default function DashboardPage() {
                 </div>
               ))}
               <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 bg-teal-600 text-white py-2 rounded-lg hover:bg-teal-700">Save Progress</button>
+                <button type="submit" className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary/90">Save Progress</button>
                 <button type="button" onClick={() => setShowUpdateGoals(false)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg hover:bg-slate-300">Cancel</button>
               </div>
             </form>
