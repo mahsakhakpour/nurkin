@@ -41,7 +41,7 @@ export default function LoginPage() {
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mx-auto mb-4">
             <span className="text-primary-foreground text-xl font-bold">N</span>
           </div>
-          <h1 className="font-heading text-[1.75rem] leading-tight font-bold text-foreground">
+          <h1 className="font-heading text-[1.75rem] leading-tight font-bold text-primary">
             NurKin
           </h1>
           <p className="mt-2 text-base text-muted-foreground">

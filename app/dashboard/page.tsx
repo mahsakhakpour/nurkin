@@ -131,8 +131,8 @@ const categoryTileClasses = {
   goal: 'bg-goal text-white',
 } as const
 
-// Each therapy goal gets its own fill color, cycling through the palette
-const goalFillClasses = ['bg-progress-1', 'bg-progress-2', 'bg-progress-3'] as const
+// Every therapy goal uses the brand purple fill (7.02:1 against the track)
+const goalFillClass = 'bg-progress-fill'
 
 // Keep the target label inside the track near either end
 const targetLabelAlign = (target: number) =>
@@ -156,11 +156,12 @@ function CategoryIcon({
   )
 }
 
-// Stat card hover/focus: the whole border turns the category color (3.8:1+ on the page, 4.6:1+ on the card)
+// Stat card hover/focus: the whole border turns the category color (3.1:1+ on the page, 3.4:1+ on the card).
+// Appointments use the slightly darker amber border shade, because #d97706 is 2.87:1 on the page.
 const statCardCategoryClasses = {
   medication: 'border-t-medication hover:border-medication focus-visible:border-medication',
   care: 'border-t-care hover:border-care focus-visible:border-care',
-  appointment: 'border-t-appointment hover:border-appointment focus-visible:border-appointment',
+  appointment: 'border-t-appointment-border hover:border-appointment-border focus-visible:border-appointment-border',
   goal: 'border-t-goal hover:border-goal focus-visible:border-goal',
 } as const
 
@@ -506,7 +507,7 @@ export default function DashboardPage() {
       <div className="container mx-auto px-4 sm:px-6 py-6">
         {/* Welcome Section */}
         <div className="mb-6">
-          <h1 className="font-heading text-[1.75rem] leading-tight font-bold text-foreground">Health Dashboard</h1>
+          <h1 className="font-heading text-[1.75rem] leading-tight font-bold text-primary">Health Dashboard</h1>
           <p className="text-muted-foreground mt-1">Manage your family&apos;s health records in one place</p>
         </div>
 
@@ -525,7 +526,7 @@ export default function DashboardPage() {
             {/* Child Profile */}
             <div className="bg-card rounded-xl border border-border shadow-card">
               <div className="px-4 sm:px-5 py-3 border-b border-border">
-                <h2 className="font-heading text-xl font-bold text-foreground">Child Profile</h2>
+                <h2 className="font-heading text-xl font-bold text-primary">Child Profile</h2>
               </div>
               <div className="p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -567,7 +568,7 @@ export default function DashboardPage() {
             {/* Medications */}
             <div className="bg-card rounded-xl border border-border border-t-4 border-t-medication shadow-card">
               <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
-                <h2 id="medications-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                <h2 id="medications-heading" tabIndex={-1} className="font-heading text-xl font-bold text-primary flex items-center gap-2 scroll-mt-24 rounded-md">
                   <CategoryIcon icon={Pill} category="medication" size="sm" />
                   Current Medications
                 </h2>
@@ -593,9 +594,9 @@ export default function DashboardPage() {
             </div>
 
             {/* Upcoming Appointments */}
-            <div className="bg-card rounded-xl border border-border border-t-4 border-t-appointment shadow-card">
+            <div className="bg-card rounded-xl border border-border border-t-4 border-t-appointment-border shadow-card">
               <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
-                <h2 id="appointments-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                <h2 id="appointments-heading" tabIndex={-1} className="font-heading text-xl font-bold text-primary flex items-center gap-2 scroll-mt-24 rounded-md">
                   <CategoryIcon icon={CalendarDays} category="appointment" size="sm" />
                   Upcoming Appointments
                 </h2>
@@ -631,7 +632,7 @@ export default function DashboardPage() {
             {/* Therapy Goals */}
             <div className="bg-card rounded-xl border border-border border-t-4 border-t-goal shadow-card">
               <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
-                <h2 id="goals-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                <h2 id="goals-heading" tabIndex={-1} className="font-heading text-xl font-bold text-primary flex items-center gap-2 scroll-mt-24 rounded-md">
                   <CategoryIcon icon={Target} category="goal" size="sm" />
                   Therapy Goals
                 </h2>
@@ -643,7 +644,7 @@ export default function DashboardPage() {
                 </button>
               </div>
               <div className="p-4 sm:p-5 space-y-4">
-                {therapyGoals.map((goal, index) => (
+                {therapyGoals.map((goal) => (
                   <div key={goal.id}>
                     <div className="flex justify-between items-baseline gap-4 mb-2">
                       <span id={`goal-label-${goal.id}`} className="text-base text-foreground">{goal.description}</span>
@@ -660,7 +661,7 @@ export default function DashboardPage() {
                         className="w-full h-3 bg-progress-track border border-progress-track-border rounded-full overflow-hidden"
                       >
                         <div
-                          className={`${goalFillClasses[index % goalFillClasses.length]} h-full rounded-full transition-all duration-500`}
+                          className={`${goalFillClass} h-full rounded-full transition-all duration-500`}
                           style={{ width: `${goal.currentLevel}%` }}
                         ></div>
                       </div>
@@ -686,7 +687,7 @@ export default function DashboardPage() {
             {/* Care Team */}
             <div className="bg-card rounded-xl border border-border border-t-4 border-t-care shadow-card">
               <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
-                <h2 id="care-team-heading" tabIndex={-1} className="font-heading text-xl font-bold text-foreground flex items-center gap-2 scroll-mt-24 rounded-md">
+                <h2 id="care-team-heading" tabIndex={-1} className="font-heading text-xl font-bold text-primary flex items-center gap-2 scroll-mt-24 rounded-md">
                   <CategoryIcon icon={Users} category="care" size="sm" />
                   Care Team
                 </h2>
