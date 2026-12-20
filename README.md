@@ -1,6 +1,6 @@
 # NurKin
 
-**An interactive prototype of a family health record app for children with special needs, designed for UGTS.**
+**An interactive prototype of a family health record app for children with special needs, designed with input from a community organization that supports their families.**
 
 NurKin explores how parents and caregivers could keep a child's medications, appointments, therapy goals and care team in one dashboard, so nothing important gets lost between doctors, therapists and specialists.
 
