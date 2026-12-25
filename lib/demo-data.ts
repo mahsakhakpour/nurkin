@@ -313,3 +313,30 @@ export const demoRecentChanges = [
   { id: 'change-1', title: 'Melatonin dose updated', by: 'Alex Carter', when: '2 days ago' },
 ]
 
+
+// Caregiver view
+export const demoTodayWithChild = [
+  { id: 'today-1', title: 'Daycare', detail: '9:00 AM to 3:00 PM' },
+  { id: 'today-2', title: 'Pick-up by Alex', detail: '3:00 PM' },
+]
+
+export const demoNotShared = ['Therapy notes', 'Medical history']
+
+// Routines and What Helps
+export const demoDailyRoutine = [
+  { time: '9:00 AM', activity: 'Arrive, quiet play' },
+  { time: '10:30 AM', activity: 'Snack' },
+  { time: '12:00 PM', activity: 'Lunch, then quiet corner' },
+  { time: '2:30 PM', activity: 'Outdoor time' },
+]
+
+export const demoWhatHelps = [
+  'Headphones when it’s loud',
+  'A 5-minute warning before changing activities',
+  'Her favourite blanket at rest time',
+]
+
+export const demoThingsToAvoid = ['Sudden changes without warning', 'Bright flashing lights']
+
+export const demoRoutinesSummary = 'Quiet corner after lunch. Headphones help.'
+export const demoRoutinesUpdated = { by: 'Alex', when: '2 weeks ago' }

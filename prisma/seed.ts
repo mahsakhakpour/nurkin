@@ -31,6 +31,18 @@ async function main() {
     },
   })
 
+  // Caregiver demo account: sees only what the parent has shared (role decides the view, no migration needed)
+  await prisma.user.upsert({
+    where: { email: 'caregiver@example.com' },
+    update: {},
+    create: {
+      email: 'caregiver@example.com',
+      name: 'Sam',
+      password: hashedPassword,
+      role: 'CAREGIVER',
+    },
+  })
+
   const child = await prisma.child.create({
     data: {
       name: 'Mia Carter',

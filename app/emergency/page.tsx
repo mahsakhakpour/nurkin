@@ -7,6 +7,7 @@ import { useEffect } from 'react'
 import { ChevronLeft, ClipboardList, Phone, Scan, Shield, User, type LucideIcon } from 'lucide-react'
 import { DemoBanner } from '@/components/DemoBanner'
 import { AppHeader } from '@/components/AppHeader'
+import { isCaregiver } from '@/lib/roles'
 import {
   demoCareCardNumber,
   demoChild,
@@ -63,11 +64,11 @@ export default function EmergencyInfoPage() {
       <main className="container mx-auto px-4 sm:px-6 py-6">
         <div className="mx-auto max-w-2xl">
           <Link
-            href="/dashboard"
+            href={isCaregiver(session.user?.role) ? '/caregiver' : '/dashboard'}
             className="inline-flex items-center gap-1 min-h-11 -ml-1 px-1 rounded-md font-medium text-primary hover:underline"
           >
             <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
-            Health Dashboard
+            {isCaregiver(session.user?.role) ? 'Home' : 'Health Dashboard'}
           </Link>
 
           <div className="mt-4 mb-6">

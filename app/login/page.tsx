@@ -1,7 +1,8 @@
 'use client'
 
 import { DemoBanner } from '@/components/DemoBanner'
-import { signIn } from 'next-auth/react'
+import { getSession, signIn } from 'next-auth/react'
+import { homePathFor } from '@/lib/roles'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -28,7 +29,9 @@ export default function LoginPage() {
     if (result?.error) {
       setError('Invalid email or password')
     } else {
-      router.push('/dashboard')
+      // The caregiver goes to their home page, the parent to the dashboard
+      const session = await getSession()
+      router.push(homePathFor(session?.user?.role))
     }
   }
 
@@ -100,6 +103,8 @@ export default function LoginPage() {
         <div className="text-center text-sm text-muted-foreground pt-4 border-t border-border">
           <p>Demo credentials</p>
           <p className="font-mono text-sm mt-1">parent@example.com / password123</p>
+          <p className="mt-3">Caregiver demo (Sam)</p>
+          <p className="font-mono text-sm mt-1">caregiver@example.com / password123</p>
         </div>
       </div>
       </div>
