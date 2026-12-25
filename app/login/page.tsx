@@ -9,7 +9,7 @@ import { useState } from 'react'
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('parent@example.com')
-  const [password, setPassword] = useState('password123')
+  const [password, setPassword] = useState('NurKinDemo2026')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -102,9 +102,9 @@ export default function LoginPage() {
         
         <div className="text-center text-sm text-muted-foreground pt-4 border-t border-border">
           <p>Demo credentials</p>
-          <p className="font-mono text-sm mt-1">parent@example.com / password123</p>
+          <p className="font-mono text-sm mt-1">parent@example.com / NurKinDemo2026</p>
           <p className="mt-3">Caregiver demo (Sam)</p>
-          <p className="font-mono text-sm mt-1">caregiver@example.com / password123</p>
+          <p className="font-mono text-sm mt-1">caregiver@example.com / NurKinDemo2026</p>
         </div>
       </div>
       </div>

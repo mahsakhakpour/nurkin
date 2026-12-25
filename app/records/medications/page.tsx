@@ -10,7 +10,7 @@ import { AppHeader } from '@/components/AppHeader'
 import { BackLink } from '@/components/BackLink'
 import { IconCircle } from '@/components/RecordLinkRow'
 import { AddMedicationDialog } from '@/components/AddMedicationDialog'
-import { formatShortDate, formatShortMonth } from '@/lib/demo-data'
+import { formatDueDate, formatShortMonth } from '@/lib/demo-data'
 import { addMedication, undoLastChange, useMedications } from '@/lib/medication-store'
 
 export default function MedicationsPage() {
@@ -78,7 +78,7 @@ export default function MedicationsPage() {
                               <span className="text-sm font-medium bg-medication-tint text-medication-ink px-2 py-1 rounded">{med.pharmacy}</span>
                             )}
                             {med.refillDue && (
-                              <span className="text-sm font-medium bg-appointment-tint text-appointment-ink px-2 py-1 rounded">Refill due {formatShortDate(med.refillDue)}</span>
+                              <span className="text-sm font-medium bg-appointment-tint text-appointment-ink px-2 py-1 rounded">Refill due {formatDueDate(med.refillDue)}</span>
                             )}
                           </div>
                         )}

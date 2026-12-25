@@ -18,7 +18,7 @@ const sampleBirthDate = () => {
 }
 
 async function main() {
-  const hashedPassword = await bcrypt.hash('password123', 10)
+  const hashedPassword = await bcrypt.hash('NurKinDemo2026', 10)
   
   const parent = await prisma.user.upsert({
     where: { email: 'parent@example.com' },

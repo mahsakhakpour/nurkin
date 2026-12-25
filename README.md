@@ -44,7 +44,7 @@ NurKin is a working, clickable prototype of the experience. I took it from UX re
 | | |
 | --- | --- |
 | **Email** | `parent@example.com` |
-| **Password** | `password123` |
+| **Password** | `NurKinDemo2026` |
 
 The same login works on the [live demo](https://nurkin.mahsa.website) and on a local install.
 

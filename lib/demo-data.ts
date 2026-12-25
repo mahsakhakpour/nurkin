@@ -105,6 +105,9 @@ export const demoTherapyGoals: TherapyGoal[] = [
   { id: '3', description: 'Sit calmly for 10 min', currentLevel: 50, targetLevel: 90, area: 'Behaviour therapy' },
 ]
 
+// Melatonin refill, 4 days from today: used by the Medications page and the "Refill Melatonin" task
+const melatoninRefillDate = toDateInputValue(daysFromToday(4))
+
 export const demoMedications: Medication[] = [
   {
     id: '1',
@@ -114,7 +117,7 @@ export const demoMedications: Medication[] = [
     purpose: 'Sleep support',
     pharmacy: 'Sample Pharmacy',
     prescribedBy: 'Dr. Lena Ardent, family physician',
-    refillDue: toDateInputValue(daysFromToday(4)),
+    refillDue: melatoninRefillDate,
   },
 ]
 
@@ -128,10 +131,6 @@ const parseDateInputValue = (value: string) => {
   const [year, month, day] = value.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
-
-// e.g. "Dec 28"
-export const formatShortDate = (value: string) =>
-  parseDateInputValue(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 // e.g. "Oct 2026"
 export const formatShortMonth = (value: string) =>
@@ -286,15 +285,14 @@ export interface Task {
 }
 
 export const demoTasks: Task[] = [
-  { id: 'task-1', title: 'Refill Melatonin', due: toDateInputValue(daysFromToday(4)), done: false },
+  { id: 'task-1', title: 'Refill Melatonin', due: melatoninRefillDate, done: false },
   { id: 'task-2', title: 'Send consent form to daycare', due: toDateInputValue(daysFromToday(6)), done: false },
   { id: 'task-3', title: 'Update emergency plan after doctor visit', done: false },
   { id: 'task-4', title: 'Book follow-up with neurologist', done: true },
 ]
 
-// e.g. "Due Mon Dec 28" or "No date"
-export const formatTaskDue = (due?: string) => {
-  if (!due) return 'No date'
+// e.g. "Mon Dec 28" (the year is added when it isn't the current year)
+export const formatDueDate = (due: string) => {
   const [year, month, day] = due.split('-').map(Number)
   const date = new Date(year, month - 1, day)
   const text = date
@@ -305,8 +303,11 @@ export const formatTaskDue = (due?: string) => {
       ...(year !== new Date().getFullYear() && { year: 'numeric' }),
     })
     .replace(/,/g, '')
-  return `Due ${text}`
+  return text
 }
+
+// e.g. "Due Mon Dec 28" or "No date"
+export const formatTaskDue = (due?: string) => (due ? `Due ${formatDueDate(due)}` : 'No date')
 
 // Recent Changes card on the dashboard
 export const demoRecentChanges = [

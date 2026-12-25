@@ -11,14 +11,13 @@ import { IconCircle } from '@/components/RecordLinkRow'
 import { CallButton } from '@/components/CallButton'
 import { AddCareTeamMemberDialog } from '@/components/AddCareTeamMemberDialog'
 import {
-  demoCareTeam,
   demoChild,
   demoDailyCare,
   demoEmergencyContacts,
   sharedSectionCount,
-  type CareTeamMember,
 } from '@/lib/demo-data'
 import { useSharedWith } from '@/lib/access-store'
+import { addCareTeamMember, useCareTeam } from '@/lib/care-team-store'
 
 function PersonRow({ name, detail, phone }: { name: string; detail: string; phone?: string }) {
   return (
@@ -50,7 +49,7 @@ export default function CareTeamPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const sharedWith = useSharedWith()
-  const [careTeam, setCareTeam] = useState<CareTeamMember[]>(demoCareTeam)
+  const careTeam = useCareTeam()
   const [showAddCareTeam, setShowAddCareTeam] = useState(false)
 
   useEffect(() => {
@@ -140,7 +139,7 @@ export default function CareTeamPage() {
       {showAddCareTeam && (
         <AddCareTeamMemberDialog
           onAdd={(member) => {
-            setCareTeam([...careTeam, member])
+            addCareTeamMember(member)
             setShowAddCareTeam(false)
           }}
           onClose={() => setShowAddCareTeam(false)}

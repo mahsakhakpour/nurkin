@@ -14,21 +14,17 @@ import { AddCareTeamMemberDialog } from '@/components/AddCareTeamMemberDialog'
 import { UpdateGoalsDialog } from '@/components/UpdateGoalsDialog'
 import { GoalProgress } from '@/components/GoalProgress'
 import { TaskRow } from '@/components/TaskRow'
-import { useAppointments } from '@/lib/appointment-store'
+import { addAppointment, useAppointments } from '@/lib/appointment-store'
+import { addMedication, useMedications } from '@/lib/medication-store'
+import { addCareTeamMember, useCareTeam } from '@/lib/care-team-store'
 import { useTasks } from '@/lib/task-store'
 import {
   daysFromToday,
-  demoAppointments,
-  demoCareTeam,
   demoChild,
   demoRecentChanges,
-  demoMedications,
   demoTherapyGoals,
   toDateInputValue,
-  type Appointment,
-  type CareTeamMember,
   type ChildData,
-  type Medication,
   type TherapyGoal,
 } from '@/lib/demo-data'
 import {
@@ -158,15 +154,10 @@ export default function DashboardPage() {
   // Therapy goals state
   const [therapyGoals, setTherapyGoals] = useState<TherapyGoal[]>(demoTherapyGoals)
   
-  // State for lists
-  const [medications, setMedications] = useState<Medication[]>(demoMedications)
-  
-  const [appointments, setAppointments] = useState<Appointment[]>(demoAppointments)
-  
-  const [careTeam, setCareTeam] = useState<CareTeamMember[]>(demoCareTeam)
-
-  // Shared lists, also used by the Calendar and To Do pages
+  // Shared lists, also used by the Medications, Calendar, Care Team and To Do pages
+  const { current: medications } = useMedications()
   const sharedAppointments = useAppointments()
+  const careTeam = useCareTeam()
   const tasks = useTasks()
 
   useEffect(() => {
@@ -209,7 +200,7 @@ export default function DashboardPage() {
       id: Date.now().toString(),
       ...newAppointment
     }
-    setAppointments([...appointments, newApt])
+    addAppointment(newApt)
     setNewAppointment({ type: '', provider: '', date: '', time: '' })
     setShowAddAppointment(false)
   }
@@ -230,9 +221,10 @@ export default function DashboardPage() {
     return null
   }
 
+  // The shared list also holds past appointments (Calendar history); the dashboard shows upcoming ones
   const now = new Date().getTime()
-  const nextAppointment = sharedAppointments
-    .filter((apt) => appointmentDateTime(apt.date, apt.time).getTime() >= now)
+  const appointments = sharedAppointments.filter((apt) => appointmentDateTime(apt.date, apt.time).getTime() >= now)
+  const nextAppointment = [...appointments]
     .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))[0]
   const openTasks = tasks.filter((task) => !task.done).slice(0, 2)
 
@@ -505,7 +497,7 @@ export default function DashboardPage() {
       {showAddMedication && (
         <AddMedicationDialog
           onAdd={(med) => {
-            setMedications([...medications, med])
+            addMedication(med)
             setShowAddMedication(false)
           }}
           onClose={() => setShowAddMedication(false)}
@@ -627,7 +619,7 @@ export default function DashboardPage() {
       {showAddCareTeam && (
         <AddCareTeamMemberDialog
           onAdd={(member) => {
-            setCareTeam([...careTeam, member])
+            addCareTeamMember(member)
             setShowAddCareTeam(false)
           }}
           onClose={() => setShowAddCareTeam(false)}
