@@ -4,6 +4,7 @@ import { DemoBanner } from '@/components/DemoBanner'
 import { getSession, signIn } from 'next-auth/react'
 import { homePathFor } from '@/lib/roles'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useState } from 'react'
 
 export default function LoginPage() {
@@ -12,6 +13,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('NurKinDemo2026')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  // Google sign-in and password reset aren't part of the demo
+  const [showNotAvailable, setShowNotAvailable] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -82,6 +85,15 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 block w-full min-h-11 px-3 py-2 border border-input rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring transition-all"
               />
+              <div className="mt-1 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowNotAvailable(true)}
+                  className="inline-flex items-center min-h-11 px-1 rounded-md text-sm font-medium text-primary underline underline-offset-4"
+                >
+                  Forgot password?
+                </button>
+              </div>
             </div>
           </div>
           
@@ -98,7 +110,33 @@ export default function LoginPage() {
           >
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
+
+          <p className="text-center text-sm text-muted-foreground">or</p>
+
+          <button
+            type="button"
+            onClick={() => setShowNotAvailable(true)}
+            className="w-full min-h-11 py-2.5 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70 transition-colors"
+          >
+            Continue with Google
+          </button>
         </form>
+
+        {/* Message for Google sign-in and Forgot password, which aren't in the demo */}
+        <div role="status" aria-live="polite">
+          {showNotAvailable && (
+            <div className="rounded-xl bg-header text-header-foreground px-4 py-3 text-sm font-medium">
+              Not available in this demo. Use a demo account to explore.
+            </div>
+          )}
+        </div>
+
+        <p className="text-center text-base text-foreground">
+          New to NurKin?{' '}
+          <Link href="/signup" className="font-medium text-primary underline underline-offset-4">
+            Create an account
+          </Link>
+        </p>
         
         <div className="text-center text-sm text-muted-foreground pt-4 border-t border-border">
           <p>Demo credentials</p>
