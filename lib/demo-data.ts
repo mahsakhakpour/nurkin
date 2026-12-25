@@ -130,3 +130,19 @@ export const formatMedicationForEmergency = (med: Medication) =>
 
 // tel: link value, digits only
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
+
+// Care and school
+export const demoCareAndSchool = [
+  { label: 'Pharmacy', value: 'Sample Pharmacy' },
+  { label: 'School', value: 'Sample Daycare' },
+  { label: 'Teacher', value: 'Daycare educator' },
+  { label: 'Caregiver', value: 'Sam, Sample Centre' },
+]
+
+export const demoTherapyPrograms = ['Speech', 'Behaviour']
+
+// e.g. "June 2020"
+export const formatBirthMonth = (birthDate: string) => {
+  const [year, month] = birthDate.split('-').map(Number)
+  return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+}

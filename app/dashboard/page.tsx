@@ -3,12 +3,13 @@
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CalendarDays, ChevronRight, Pill, Shield, Target, Users, type LucideIcon } from 'lucide-react'
 import { DemoBanner } from '@/components/DemoBanner'
 import { AppHeader } from '@/components/AppHeader'
+import { Dialog } from '@/components/Dialog'
+import { EditChildProfileDialog } from '@/components/EditChildProfileDialog'
 import {
-  calculateAge,
   daysFromToday,
   demoAppointments,
   demoCareTeam,
@@ -155,83 +156,6 @@ function StatCard({
   )
 }
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
-// Accessible modal dialog: moves focus in, keeps Tab inside, closes on Escape,
-// and returns focus to the element that opened it
-function Dialog({
-  labelledBy,
-  describedBy,
-  onClose,
-  className,
-  children,
-}: {
-  labelledBy: string
-  describedBy?: string
-  onClose: () => void
-  className: string
-  children: React.ReactNode
-}) {
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
-
-  useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    const dialog = dialogRef.current
-    const getFocusable = () =>
-      Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [])
-
-    ;(getFocusable()[0] ?? dialog)?.focus()
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onCloseRef.current()
-        return
-      }
-      if (e.key !== 'Tab') return
-      const items = getFocusable()
-      if (items.length === 0) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      previouslyFocused?.focus()
-    }
-  }, [])
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
-        tabIndex={-1}
-        className={className}
-      >
-        {children}
-      </div>
-    </div>
-  )
-}
-
 export default function DashboardPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
@@ -251,14 +175,6 @@ export default function DashboardPage() {
   
   // Child profile state
   const [childProfile, setChildProfile] = useState<ChildData>(demoChild)
-  
-  const [editForm, setEditForm] = useState({
-    name: '',
-    birthDate: '',
-    bloodType: '',
-    allergies: '',
-    newDiagnosis: ''
-  })
   
   // Therapy goals state
   const [therapyGoals, setTherapyGoals] = useState<TherapyGoal[]>(demoTherapyGoals)
@@ -330,32 +246,6 @@ export default function DashboardPage() {
     setShowAddCareTeam(false)
   }
 
-  const handleEditProfile = (e: React.FormEvent) => {
-    e.preventDefault()
-    
-    const age = calculateAge(editForm.birthDate)
-    
-    const allergiesArray = editForm.allergies.split(',').map(a => a.trim()).filter(a => a)
-    
-    let newDiagnoses = [...childProfile.diagnoses]
-    if (editForm.newDiagnosis && editForm.newDiagnosis.trim()) {
-      newDiagnoses = [...childProfile.diagnoses, editForm.newDiagnosis.trim()]
-    }
-    
-    setChildProfile({
-      ...childProfile,
-      name: editForm.name,
-      birthDate: editForm.birthDate,
-      age: age,
-      bloodType: editForm.bloodType,
-      allergies: allergiesArray,
-      diagnoses: newDiagnoses
-    })
-    
-    setShowEditProfile(false)
-    setEditForm({ name: '', birthDate: '', bloodType: '', allergies: '', newDiagnosis: '' })
-  }
-
   const handleUpdateGoals = (e: React.FormEvent) => {
     e.preventDefault()
     
@@ -369,16 +259,7 @@ export default function DashboardPage() {
     setGoalUpdates({})
   }
 
-  const openEditModal = () => {
-    setEditForm({
-      name: childProfile.name,
-      birthDate: childProfile.birthDate,
-      bloodType: childProfile.bloodType,
-      allergies: childProfile.allergies.join(', '),
-      newDiagnosis: ''
-    })
-    setShowEditProfile(true)
-  }
+  const openEditModal = () => setShowEditProfile(true)
 
   const openUpdateGoalsModal = () => {
     const updates: { [key: string]: number } = {}
@@ -847,89 +728,14 @@ export default function DashboardPage() {
 
       {/* Edit Profile Modal */}
       {showEditProfile && (
-        <Dialog labelledBy="edit-profile-title" onClose={() => setShowEditProfile(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto">
-            <div className="px-5 py-4 border-b border-border">
-              <h2 id="edit-profile-title" className="font-heading text-xl font-bold text-foreground">Edit Child Profile</h2>
-            </div>
-            <form onSubmit={handleEditProfile} className="p-5 space-y-4">
-              <div>
-                <label htmlFor="child-name" className="block text-sm font-medium text-foreground mb-1">Child&apos;s Full Name</label>
-                <input
-                  id="child-name"
-                  type="text"
-                  required
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-              <div>
-                <label htmlFor="child-birth-date" className="block text-sm font-medium text-foreground mb-1">Birth Date</label>
-                <input
-                  id="child-birth-date"
-                  type="date"
-                  required
-                  value={editForm.birthDate}
-                  onChange={(e) => setEditForm({ ...editForm, birthDate: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-              <div>
-                <label htmlFor="child-blood-type" className="block text-sm font-medium text-foreground mb-1">Blood Type</label>
-                <select
-                  id="child-blood-type"
-                  value={editForm.bloodType}
-                  onChange={(e) => setEditForm({ ...editForm, bloodType: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  <option value="A+">A+</option>
-                  <option value="A-">A-</option>
-                  <option value="B+">B+</option>
-                  <option value="B-">B-</option>
-                  <option value="O+">O+</option>
-                  <option value="O-">O-</option>
-                  <option value="AB+">AB+</option>
-                  <option value="AB-">AB-</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="child-allergies" className="block text-sm font-medium text-foreground mb-1">Allergies (comma separated)</label>
-                <input
-                  id="child-allergies"
-                  type="text"
-                  value={editForm.allergies}
-                  onChange={(e) => setEditForm({ ...editForm, allergies: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Penicillin, Peanuts, Latex"
-                />
-              </div>
-              <div>
-                <label htmlFor="child-new-diagnosis" className="block text-sm font-medium text-foreground mb-1">Add New Diagnosis (optional)</label>
-                <input
-                  id="child-new-diagnosis"
-                  type="text"
-                  value={editForm.newDiagnosis}
-                  onChange={(e) => setEditForm({ ...editForm, newDiagnosis: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., ADHD, Sensory Processing Disorder"
-                />
-              </div>
-              <div className="pt-2">
-                <p className="text-sm font-medium text-muted-foreground mb-2">Current Diagnoses:</p>
-                <div className="flex gap-2 flex-wrap">
-                  {childProfile.diagnoses.map((diag, idx) => (
-                    <span key={idx} className="text-sm font-medium bg-allergy-tint text-allergy-ink px-2 py-1 rounded">
-                      {diag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save Changes</button>
-                <button type="button" onClick={() => setShowEditProfile(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
-              </div>
-            </form>
-        </Dialog>
+        <EditChildProfileDialog
+          child={childProfile}
+          onSave={(updated) => {
+            setChildProfile(updated)
+            setShowEditProfile(false)
+          }}
+          onClose={() => setShowEditProfile(false)}
+        />
       )}
 
       {/* Update Goals Modal */}
