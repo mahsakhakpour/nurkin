@@ -276,3 +276,40 @@ export const initialsFor = (name: string) =>
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join('')
+
+// To Do
+export interface Task {
+  id: string
+  title: string
+  due?: string // YYYY-MM-DD
+  done: boolean
+}
+
+export const demoTasks: Task[] = [
+  { id: 'task-1', title: 'Refill Melatonin', due: toDateInputValue(daysFromToday(4)), done: false },
+  { id: 'task-2', title: 'Send consent form to daycare', due: toDateInputValue(daysFromToday(6)), done: false },
+  { id: 'task-3', title: 'Update emergency plan after doctor visit', done: false },
+  { id: 'task-4', title: 'Book follow-up with neurologist', done: true },
+]
+
+// e.g. "Due Mon Dec 28" or "No date"
+export const formatTaskDue = (due?: string) => {
+  if (!due) return 'No date'
+  const [year, month, day] = due.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  const text = date
+    .toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(year !== new Date().getFullYear() && { year: 'numeric' }),
+    })
+    .replace(/,/g, '')
+  return `Due ${text}`
+}
+
+// Recent Changes card on the dashboard
+export const demoRecentChanges = [
+  { id: 'change-1', title: 'Melatonin dose updated', by: 'Alex Carter', when: '2 days ago' },
+]
+

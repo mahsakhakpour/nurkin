@@ -4,7 +4,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { CalendarDays, ChevronRight, Pill, Shield, Target, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, Clock, ListChecks, Pill, Shield, Target, Users, type LucideIcon } from 'lucide-react'
 import { DemoBanner } from '@/components/DemoBanner'
 import { AppHeader } from '@/components/AppHeader'
 import { Dialog } from '@/components/Dialog'
@@ -13,11 +13,15 @@ import { AddMedicationDialog } from '@/components/AddMedicationDialog'
 import { AddCareTeamMemberDialog } from '@/components/AddCareTeamMemberDialog'
 import { UpdateGoalsDialog } from '@/components/UpdateGoalsDialog'
 import { GoalProgress } from '@/components/GoalProgress'
+import { TaskRow } from '@/components/TaskRow'
+import { useAppointments } from '@/lib/appointment-store'
+import { useTasks } from '@/lib/task-store'
 import {
   daysFromToday,
   demoAppointments,
   demoCareTeam,
   demoChild,
+  demoRecentChanges,
   demoMedications,
   demoTherapyGoals,
   toDateInputValue,
@@ -29,6 +33,8 @@ import {
 } from '@/lib/demo-data'
 import {
   appointmentDateTime,
+  formatClock,
+  formatDay,
   validateAppointment,
   type AppointmentErrors,
   type AppointmentField,
@@ -159,11 +165,24 @@ export default function DashboardPage() {
   
   const [careTeam, setCareTeam] = useState<CareTeamMember[]>(demoCareTeam)
 
+  // Shared lists, also used by the Calendar and To Do pages
+  const sharedAppointments = useAppointments()
+  const tasks = useTasks()
+
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/login')
     }
   }, [status, router])
+
+  // A link with #section (e.g. Recent Changes from the More page) scrolls there once the dashboard has loaded
+  useEffect(() => {
+    if (status !== 'authenticated' || !window.location.hash) return
+    const heading = document.getElementById(decodeURIComponent(window.location.hash.slice(1)))
+    if (!heading) return
+    heading.scrollIntoView({ block: 'start' })
+    heading.focus({ preventScroll: true })
+  }, [status])
 
   // Handlers
   const updateAppointmentField = (field: AppointmentField, value: string) => {
@@ -211,6 +230,12 @@ export default function DashboardPage() {
     return null
   }
 
+  const now = new Date().getTime()
+  const nextAppointment = sharedAppointments
+    .filter((apt) => appointmentDateTime(apt.date, apt.time).getTime() >= now)
+    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))[0]
+  const openTasks = tasks.filter((task) => !task.done).slice(0, 2)
+
   return (
     <div className="min-h-screen bg-background">
       <DemoBanner />
@@ -245,6 +270,74 @@ export default function DashboardPage() {
           <StatCard label="Care Team" count={careTeam.length} icon={Users} category="care" sectionId="care-team-heading" sectionTitle="Care Team" />
           <StatCard label="Upcoming Appointments" count={appointments.length} icon={CalendarDays} category="appointment" sectionId="appointments-heading" sectionTitle="Upcoming Appointments" />
           <StatCard label="Active Goals" count={therapyGoals.length} icon={Target} category="goal" sectionId="goals-heading" sectionTitle="Therapy Goals" />
+        </div>
+
+        {/* Next Appointment, To Do and Recent Changes */}
+        <div className="grid lg:grid-cols-3 gap-6 mb-6 items-start">
+          {/* Next Appointment */}
+          <section aria-labelledby="next-appointment-heading" className="bg-card rounded-xl border border-border border-t-4 border-t-appointment-border shadow-card">
+            <div className="px-4 sm:px-5 py-3 border-b border-border">
+              <h2 id="next-appointment-heading" className="font-heading text-xl font-bold text-primary flex items-center gap-2">
+                <CategoryIcon icon={CalendarDays} category="appointment" size="sm" />
+                Next Appointment
+              </h2>
+            </div>
+            {nextAppointment ? (
+              <div className="px-4 sm:px-5 py-3 flex justify-between items-start gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">{nextAppointment.type}</p>
+                  <p className="text-base text-muted-foreground mt-1">
+                    with {nextAppointment.provider}
+                    {nextAppointment.location && <> · {nextAppointment.location}</>}
+                  </p>
+                </div>
+                <time dateTime={`${nextAppointment.date}T${nextAppointment.time}`} className="shrink-0 text-right font-semibold text-foreground">
+                  <span className="block">{formatDay(appointmentDateTime(nextAppointment.date, nextAppointment.time))}</span>
+                  <span className="block">{formatClock(appointmentDateTime(nextAppointment.date, nextAppointment.time))}</span>
+                </time>
+              </div>
+            ) : (
+              <p className="px-4 sm:px-5 py-3 text-muted-foreground">No upcoming appointments.</p>
+            )}
+          </section>
+
+          {/* To Do */}
+          <section aria-labelledby="todo-heading" className="bg-card rounded-xl border border-border border-t-4 border-t-goal shadow-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3 border-b border-border flex justify-between items-center gap-3">
+              <h2 id="todo-heading" className="font-heading text-xl font-bold text-primary flex items-center gap-2">
+                <CategoryIcon icon={ListChecks} category="goal" size="sm" />
+                To Do
+              </h2>
+              <Link href="/todo" aria-label="See all to do tasks" className="inline-flex items-center min-h-11 px-1 rounded-md font-medium text-primary underline underline-offset-4">
+                See all
+              </Link>
+            </div>
+            {openTasks.length > 0 ? (
+              <ul className="divide-y divide-border">
+                {openTasks.map((task) => <TaskRow key={task.id} task={task} idPrefix="dashboard-task" />)}
+              </ul>
+            ) : (
+              <p className="px-4 sm:px-5 py-3 text-muted-foreground">Nothing left to do.</p>
+            )}
+          </section>
+
+          {/* Recent Changes */}
+          <section aria-labelledby="recent-changes-heading" className="bg-card rounded-xl border border-border shadow-card">
+            <div className="px-4 sm:px-5 py-3 border-b border-border">
+              <h2 id="recent-changes-heading" tabIndex={-1} className="font-heading text-xl font-bold text-primary flex items-center gap-2 scroll-mt-24 rounded-md">
+                <CategoryIcon icon={Clock} category="appointment" size="sm" />
+                Recent Changes
+              </h2>
+            </div>
+            <ul className="divide-y divide-border">
+              {demoRecentChanges.map((change) => (
+                <li key={change.id} className="px-4 sm:px-5 py-3">
+                  <p className="font-semibold text-foreground">{change.title}</p>
+                  <p className="text-base text-muted-foreground mt-1">by {change.by} · {change.when}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
 
         {/* Two Column Layout */}

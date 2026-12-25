@@ -9,7 +9,7 @@ import { DemoBanner } from '@/components/DemoBanner'
 import { AppHeader } from '@/components/AppHeader'
 import { IconCircle } from '@/components/RecordLinkRow'
 import { toDateInputValue, type Appointment } from '@/lib/demo-data'
-import { appointmentDateTime } from '@/lib/appointments'
+import { appointmentDateTime, formatClock, formatDay } from '@/lib/appointments'
 import { useAppointments } from '@/lib/appointment-store'
 
 const weekdays = [
@@ -35,18 +35,6 @@ const monthWeeks = (year: number, month: number) => {
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
   return weeks
 }
-
-// e.g. "Tue Dec 29" (the year is added when it isn't the current year) and "10:00 AM"
-const formatDay = (when: Date) =>
-  when
-    .toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      ...(when.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
-    })
-    .replace(/,/g, '')
-const formatClock = (when: Date) => when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 function AppointmentList({ appointments, emptyText }: { appointments: Appointment[]; emptyText: string }) {
   if (appointments.length === 0) {

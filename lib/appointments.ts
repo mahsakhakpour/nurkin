@@ -28,3 +28,15 @@ export const validateAppointment = (appointment: Pick<Appointment, 'type' | 'pro
   }
   return errors
 }
+
+// e.g. "Tue Dec 29" (the year is added when it isn't the current year) and "10:00 AM"
+export const formatDay = (when: Date) =>
+  when
+    .toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(when.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+    })
+    .replace(/,/g, '')
+export const formatClock = (when: Date) => when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
