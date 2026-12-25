@@ -306,7 +306,7 @@ export default function DashboardPage() {
   // Child profile state
   const [childProfile, setChildProfile] = useState<ChildData>({
     id: '1',
-    name: 'Child',
+    name: 'Mia Carter',
     birthDate: sampleBirthDate,
     age: calculateAge(sampleBirthDate),
     diagnoses: ['Autism Spectrum Disorder', 'Speech Delay'],
@@ -338,13 +338,13 @@ export default function DashboardPage() {
   
   const [appointments, setAppointments] = useState<Appointment[]>([
     { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00' },
-    { id: '2', type: 'Speech Therapy', provider: 'Priya Haldane', date: toDateInputValue(daysFromToday(12)), time: '14:00' }
+    { id: '2', type: 'Speech Therapy', provider: 'Casey Brooks', date: toDateInputValue(daysFromToday(12)), time: '14:00' }
   ])
   
   const [careTeam, setCareTeam] = useState<CareTeamMember[]>([
     { id: '1', name: 'Dr. Lena Ardent', role: 'Family physician', phone: '123-456-7890' },
-    { id: '2', name: 'Dr. Omar Vellacott', role: 'Neurologist', phone: '123-456-7890' },
-    { id: '3', name: 'Priya Haldane', role: 'Speech therapist', phone: '123-456-7890' }
+    { id: '2', name: 'Dr. Jordan Hale', role: 'Neurologist', phone: '123-456-7890' },
+    { id: '3', name: 'Casey Brooks', role: 'Speech therapist', phone: '123-456-7890' }
   ])
 
   useEffect(() => {
@@ -904,7 +904,7 @@ export default function DashboardPage() {
                   value={newCareMember.name}
                   onChange={(e) => setNewCareMember({ ...newCareMember, name: e.target.value })}
                   className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Dr. Omar Vellacott"
+                  placeholder="e.g., Dr. Jordan Hale"
                 />
               </div>
               <div>

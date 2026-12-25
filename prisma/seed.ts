@@ -25,7 +25,7 @@ async function main() {
     update: {},
     create: {
       email: 'parent@example.com',
-      name: 'Parent',
+      name: 'Alex Carter',
       password: hashedPassword,
       role: 'PARENT',
     },
@@ -33,7 +33,7 @@ async function main() {
 
   const child = await prisma.child.create({
     data: {
-      name: 'Child',
+      name: 'Mia Carter',
       birthDate: sampleBirthDate(),
       diagnoses: JSON.stringify(['Autism Spectrum Disorder', 'Speech Delay']),
       bloodType: 'O+',
