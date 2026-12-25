@@ -1,66 +1,30 @@
 'use client'
 
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Pill, Target, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, Pill, Shield, Target, Users, type LucideIcon } from 'lucide-react'
 import { DemoBanner } from '@/components/DemoBanner'
-
-interface ChildData {
-  id: string
-  name: string
-  birthDate: string
-  age: number
-  diagnoses: string[]
-  bloodType: string
-  allergies: string[]
-}
-
-interface Medication {
-  id: string
-  name: string
-  dosage: string
-  frequency: string
-  purpose: string
-}
-
-interface Appointment {
-  id: string
-  type: string
-  provider: string
-  date: string // YYYY-MM-DD
-  time: string // HH:MM, 24-hour
-}
+import { AppHeader } from '@/components/AppHeader'
+import {
+  calculateAge,
+  daysFromToday,
+  demoAppointments,
+  demoCareTeam,
+  demoChild,
+  demoMedications,
+  demoTherapyGoals,
+  toDateInputValue,
+  type Appointment,
+  type CareTeamMember,
+  type ChildData,
+  type Medication,
+  type TherapyGoal,
+} from '@/lib/demo-data'
 
 type AppointmentField = 'type' | 'provider' | 'date' | 'time'
 type AppointmentErrors = Partial<Record<AppointmentField, string>>
-
-interface CareTeamMember {
-  id: string
-  name: string
-  role: string
-  phone?: string
-}
-
-interface TherapyGoal {
-  id: string
-  description: string
-  currentLevel: number
-  targetLevel: number
-}
-
-// Sample dates are relative to today so the demo data never goes stale
-const daysFromToday = (days: number) => {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return date
-}
-
-const toDateInputValue = (date: Date) => {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 const toTimeInputValue = (date: Date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
@@ -104,24 +68,6 @@ const quickDateChoices = [
   { label: 'Tomorrow', days: 1 },
   { label: 'Next week', days: 7 },
 ] as const
-
-const calculateAge = (birthDate: string) => {
-  const birthDateObj = new Date(birthDate)
-  const today = new Date()
-  let age = today.getFullYear() - birthDateObj.getFullYear()
-  const monthDiff = today.getMonth() - birthDateObj.getMonth()
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDateObj.getDate())) {
-    age--
-  }
-  return age
-}
-
-// Sample child is always 6 years and 4 months old
-const sampleBirthDate = (() => {
-  const date = new Date()
-  date.setFullYear(date.getFullYear() - 6, date.getMonth() - 4)
-  return toDateInputValue(date)
-})()
 
 // Category icon: filled circle in the category color with a white icon. Decorative, the text label carries the meaning.
 const categoryTileClasses = {
@@ -304,15 +250,7 @@ export default function DashboardPage() {
   const [newCareMember, setNewCareMember] = useState({ name: '', role: '' })
   
   // Child profile state
-  const [childProfile, setChildProfile] = useState<ChildData>({
-    id: '1',
-    name: 'Mia Carter',
-    birthDate: sampleBirthDate,
-    age: calculateAge(sampleBirthDate),
-    diagnoses: ['Autism Spectrum Disorder', 'Speech Delay'],
-    bloodType: 'O+',
-    allergies: ['Penicillin']
-  })
+  const [childProfile, setChildProfile] = useState<ChildData>(demoChild)
   
   const [editForm, setEditForm] = useState({
     name: '',
@@ -323,29 +261,16 @@ export default function DashboardPage() {
   })
   
   // Therapy goals state
-  const [therapyGoals, setTherapyGoals] = useState<TherapyGoal[]>([
-    { id: '1', description: 'Use 2-word phrases', currentLevel: 45, targetLevel: 80 },
-    { id: '2', description: 'Make eye contact', currentLevel: 40, targetLevel: 85 },
-    { id: '3', description: 'Sit calmly for 10 min', currentLevel: 50, targetLevel: 90 }
-  ])
+  const [therapyGoals, setTherapyGoals] = useState<TherapyGoal[]>(demoTherapyGoals)
   
   const [goalUpdates, setGoalUpdates] = useState<{ [key: string]: number }>({})
   
   // State for lists
-  const [medications, setMedications] = useState<Medication[]>([
-    { id: '1', name: 'Melatonin', dosage: '2mg', frequency: 'Bedtime', purpose: 'Sleep support' }
-  ])
+  const [medications, setMedications] = useState<Medication[]>(demoMedications)
   
-  const [appointments, setAppointments] = useState<Appointment[]>([
-    { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00' },
-    { id: '2', type: 'Speech Therapy', provider: 'Casey Brooks', date: toDateInputValue(daysFromToday(12)), time: '14:00' }
-  ])
+  const [appointments, setAppointments] = useState<Appointment[]>(demoAppointments)
   
-  const [careTeam, setCareTeam] = useState<CareTeamMember[]>([
-    { id: '1', name: 'Dr. Lena Ardent', role: 'Family physician', phone: '123-456-7890' },
-    { id: '2', name: 'Dr. Jordan Hale', role: 'Neurologist', phone: '123-456-7890' },
-    { id: '3', name: 'Casey Brooks', role: 'Speech therapist', phone: '123-456-7890' }
-  ])
+  const [careTeam, setCareTeam] = useState<CareTeamMember[]>(demoCareTeam)
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -480,29 +405,7 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-background">
       <DemoBanner />
 
-      {/* Header */}
-      <header className="bg-header text-header-foreground sticky top-0 z-50">
-        <div className="container mx-auto px-4 sm:px-6 py-2">
-          <div className="flex justify-between items-center gap-3">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 shrink-0 bg-white rounded-lg flex items-center justify-center">
-                <span className="text-primary font-bold text-sm">N</span>
-              </div>
-              <span className="font-heading font-bold text-xl text-header-foreground">NurKin</span>
-              <span className="hidden sm:inline text-sm bg-white/15 text-header-foreground px-2 py-0.5 rounded">Family Record</span>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              <span className="hidden sm:inline text-sm text-header-foreground">{session.user?.name}</span>
-              <button
-                onClick={() => signOut({ callbackUrl: '/login' })}
-                className="inline-flex items-center min-h-11 px-3 rounded-lg text-sm font-medium text-header-foreground hover:bg-white/15 focus-visible:outline-white transition-colors"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <AppHeader userName={session.user?.name} />
 
       <div className="container mx-auto px-4 sm:px-6 py-6">
         {/* Welcome Section */}
@@ -510,6 +413,21 @@ export default function DashboardPage() {
           <h1 className="font-heading text-[1.75rem] leading-tight font-bold text-primary">Health Dashboard</h1>
           <p className="text-muted-foreground mt-1">Manage your family&apos;s health records in one place</p>
         </div>
+
+        {/* Emergency info */}
+        <Link
+          href="/emergency"
+          className="mb-6 flex items-center gap-3 sm:gap-4 rounded-xl bg-emergency text-emergency-foreground px-4 sm:px-5 py-4 shadow-card hover:bg-emergency/90 transition-colors"
+        >
+          <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-care-tint text-care">
+            <Shield className="h-5 w-5" strokeWidth={2.25} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold leading-snug">Emergency info</span>
+            <span className="block text-sm text-emergency-foreground/90">Diagnoses, allergies, contacts</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+        </Link>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">

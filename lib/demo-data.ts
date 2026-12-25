@@ -1,0 +1,132 @@
+// Shared demo data (made up) used by the dashboard and the emergency pages,
+// so every page shows the same values.
+
+export interface ChildData {
+  id: string
+  name: string
+  birthDate: string
+  age: number
+  diagnoses: string[]
+  bloodType: string
+  allergies: string[]
+}
+
+export interface Medication {
+  id: string
+  name: string
+  dosage: string
+  frequency: string
+  purpose: string
+}
+
+export interface Appointment {
+  id: string
+  type: string
+  provider: string
+  date: string // YYYY-MM-DD
+  time: string // HH:MM, 24-hour
+}
+
+export interface CareTeamMember {
+  id: string
+  name: string
+  role: string
+  phone?: string
+}
+
+export interface TherapyGoal {
+  id: string
+  description: string
+  currentLevel: number
+  targetLevel: number
+}
+
+export interface EmergencyContact {
+  name: string
+  role: string
+  phone: string
+}
+
+// Sample dates are relative to today so the demo data never goes stale
+export const daysFromToday = (days: number) => {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return date
+}
+
+export const toDateInputValue = (date: Date) => {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+export const calculateAge = (birthDate: string) => {
+  const birthDateObj = new Date(birthDate)
+  const today = new Date()
+  let age = today.getFullYear() - birthDateObj.getFullYear()
+  const monthDiff = today.getMonth() - birthDateObj.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDateObj.getDate())) {
+    age--
+  }
+  return age
+}
+
+// Sample child is always 6 years and 4 months old
+const sampleBirthDate = (() => {
+  const date = new Date()
+  date.setFullYear(date.getFullYear() - 6, date.getMonth() - 4)
+  return toDateInputValue(date)
+})()
+
+export const demoChild: ChildData = {
+  id: '1',
+  name: 'Mia Carter',
+  birthDate: sampleBirthDate,
+  age: calculateAge(sampleBirthDate),
+  diagnoses: ['Autism Spectrum Disorder', 'Speech Delay'],
+  bloodType: 'O+',
+  allergies: ['Penicillin'],
+}
+
+export const demoTherapyGoals: TherapyGoal[] = [
+  { id: '1', description: 'Use 2-word phrases', currentLevel: 45, targetLevel: 80 },
+  { id: '2', description: 'Make eye contact', currentLevel: 40, targetLevel: 85 },
+  { id: '3', description: 'Sit calmly for 10 min', currentLevel: 50, targetLevel: 90 },
+]
+
+export const demoMedications: Medication[] = [
+  { id: '1', name: 'Melatonin', dosage: '2mg', frequency: 'Bedtime', purpose: 'Sleep support' },
+]
+
+export const demoAppointments: Appointment[] = [
+  { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00' },
+  { id: '2', type: 'Speech Therapy', provider: 'Casey Brooks', date: toDateInputValue(daysFromToday(12)), time: '14:00' },
+]
+
+export const demoCareTeam: CareTeamMember[] = [
+  { id: '1', name: 'Dr. Lena Ardent', role: 'Family physician', phone: '123-456-7890' },
+  { id: '2', name: 'Dr. Jordan Hale', role: 'Neurologist', phone: '123-456-7890' },
+  { id: '3', name: 'Casey Brooks', role: 'Speech therapist', phone: '123-456-7890' },
+]
+
+// Emergency info
+export const demoCareCardNumber = '9876 543 210'
+
+export const demoEmergencyPlanSteps = [
+  'Stay with the child and keep them safe',
+  'Follow the steps in the doctor’s plan',
+  'Call 911 if it doesn’t ease as the plan says',
+]
+
+// In the order to call
+export const demoEmergencyContacts: EmergencyContact[] = [
+  { name: 'Alex Carter', role: 'Parent', phone: '604-555-0142' },
+  { name: 'Dr. Jordan Hale', role: 'Neurologist', phone: '604-555-0131' },
+]
+
+// e.g. "Melatonin 2mg, at bedtime"
+export const formatMedicationForEmergency = (med: Medication) =>
+  `${med.name} ${med.dosage}, at ${med.frequency.toLowerCase()}`
+
+// tel: link value, digits only
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
