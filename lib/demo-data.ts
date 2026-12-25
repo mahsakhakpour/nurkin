@@ -17,6 +17,15 @@ export interface Medication {
   dosage: string
   frequency: string
   purpose: string
+  pharmacy?: string
+  prescribedBy?: string
+  refillDue?: string // YYYY-MM-DD
+}
+
+export interface PastMedication {
+  id: string
+  name: string
+  stoppedDate: string // YYYY-MM-DD
 }
 
 export interface Appointment {
@@ -39,6 +48,7 @@ export interface TherapyGoal {
   description: string
   currentLevel: number
   targetLevel: number
+  area?: string
 }
 
 export interface EmergencyContact {
@@ -89,14 +99,42 @@ export const demoChild: ChildData = {
 }
 
 export const demoTherapyGoals: TherapyGoal[] = [
-  { id: '1', description: 'Use 2-word phrases', currentLevel: 45, targetLevel: 80 },
-  { id: '2', description: 'Make eye contact', currentLevel: 40, targetLevel: 85 },
-  { id: '3', description: 'Sit calmly for 10 min', currentLevel: 50, targetLevel: 90 },
+  { id: '1', description: 'Use 2-word phrases', currentLevel: 45, targetLevel: 80, area: 'Speech therapy' },
+  { id: '2', description: 'Make eye contact', currentLevel: 40, targetLevel: 85, area: 'Speech therapy' },
+  { id: '3', description: 'Sit calmly for 10 min', currentLevel: 50, targetLevel: 90, area: 'Behaviour therapy' },
 ]
 
 export const demoMedications: Medication[] = [
-  { id: '1', name: 'Melatonin', dosage: '2mg', frequency: 'Bedtime', purpose: 'Sleep support' },
+  {
+    id: '1',
+    name: 'Melatonin',
+    dosage: '2mg',
+    frequency: 'Bedtime',
+    purpose: 'Sleep support',
+    pharmacy: 'Sample Pharmacy',
+    prescribedBy: 'Dr. Lena Ardent, family physician',
+    refillDue: toDateInputValue(daysFromToday(4)),
+  },
 ]
+
+export const demoPastMedications: PastMedication[] = [
+  { id: 'past-1', name: 'Vitamin D drops', stoppedDate: toDateInputValue(daysFromToday(-60)) },
+]
+
+export const medicationFrequencyChoices = ['Bedtime', 'Once a day', 'Twice a day', 'As needed']
+
+const parseDateInputValue = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+// e.g. "Dec 28"
+export const formatShortDate = (value: string) =>
+  parseDateInputValue(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+// e.g. "Oct 2026"
+export const formatShortMonth = (value: string) =>
+  parseDateInputValue(value).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
 export const demoAppointments: Appointment[] = [
   { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00' },

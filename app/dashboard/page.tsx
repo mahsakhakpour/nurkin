@@ -9,6 +9,9 @@ import { DemoBanner } from '@/components/DemoBanner'
 import { AppHeader } from '@/components/AppHeader'
 import { Dialog } from '@/components/Dialog'
 import { EditChildProfileDialog } from '@/components/EditChildProfileDialog'
+import { AddMedicationDialog } from '@/components/AddMedicationDialog'
+import { UpdateGoalsDialog } from '@/components/UpdateGoalsDialog'
+import { GoalProgress } from '@/components/GoalProgress'
 import {
   daysFromToday,
   demoAppointments,
@@ -77,13 +80,6 @@ const categoryTileClasses = {
   appointment: 'bg-appointment text-white',
   goal: 'bg-goal text-white',
 } as const
-
-// Every therapy goal uses the brand purple fill (7.02:1 against the track)
-const goalFillClass = 'bg-progress-fill'
-
-// Keep the target label inside the track near either end
-const targetLabelAlign = (target: number) =>
-  target >= 85 ? '-translate-x-full' : target <= 15 ? '' : '-translate-x-1/2'
 
 function CategoryIcon({
   icon: Icon,
@@ -168,7 +164,6 @@ export default function DashboardPage() {
   const [showUpdateGoals, setShowUpdateGoals] = useState(false)
   
   // State for form data
-  const [newMedication, setNewMedication] = useState({ name: '', dosage: '', frequency: '', purpose: '' })
   const [newAppointment, setNewAppointment] = useState({ type: '', provider: '', date: '', time: '' })
   const [appointmentErrors, setAppointmentErrors] = useState<AppointmentErrors>({})
   const [newCareMember, setNewCareMember] = useState({ name: '', role: '' })
@@ -178,8 +173,6 @@ export default function DashboardPage() {
   
   // Therapy goals state
   const [therapyGoals, setTherapyGoals] = useState<TherapyGoal[]>(demoTherapyGoals)
-  
-  const [goalUpdates, setGoalUpdates] = useState<{ [key: string]: number }>({})
   
   // State for lists
   const [medications, setMedications] = useState<Medication[]>(demoMedications)
@@ -195,17 +188,6 @@ export default function DashboardPage() {
   }, [status, router])
 
   // Handlers
-  const handleAddMedication = (e: React.FormEvent) => {
-    e.preventDefault()
-    const newMed = {
-      id: Date.now().toString(),
-      ...newMedication
-    }
-    setMedications([...medications, newMed])
-    setNewMedication({ name: '', dosage: '', frequency: '', purpose: '' })
-    setShowAddMedication(false)
-  }
-
   const updateAppointmentField = (field: AppointmentField, value: string) => {
     setNewAppointment({ ...newAppointment, [field]: value })
     if (appointmentErrors[field]) setAppointmentErrors({ ...appointmentErrors, [field]: undefined })
@@ -246,29 +228,9 @@ export default function DashboardPage() {
     setShowAddCareTeam(false)
   }
 
-  const handleUpdateGoals = (e: React.FormEvent) => {
-    e.preventDefault()
-    
-    const updatedGoals = therapyGoals.map(goal => ({
-      ...goal,
-      currentLevel: goalUpdates[goal.id] !== undefined ? goalUpdates[goal.id] : goal.currentLevel
-    }))
-    
-    setTherapyGoals(updatedGoals)
-    setShowUpdateGoals(false)
-    setGoalUpdates({})
-  }
-
   const openEditModal = () => setShowEditProfile(true)
 
-  const openUpdateGoalsModal = () => {
-    const updates: { [key: string]: number } = {}
-    therapyGoals.forEach(goal => {
-      updates[goal.id] = goal.currentLevel
-    })
-    setGoalUpdates(updates)
-    setShowUpdateGoals(true)
-  }
+  const openUpdateGoalsModal = () => setShowUpdateGoals(true)
 
   if (status === 'loading') {
     return (
@@ -444,41 +406,7 @@ export default function DashboardPage() {
               </div>
               <div className="p-4 sm:p-5 space-y-4">
                 {therapyGoals.map((goal) => (
-                  <div key={goal.id}>
-                    <div className="flex justify-between items-baseline gap-4 mb-2">
-                      <span id={`goal-label-${goal.id}`} className="text-base text-foreground">{goal.description}</span>
-                      <span className="text-base font-bold text-foreground">{goal.currentLevel}%</span>
-                    </div>
-                    <div className="relative pb-7">
-                      <div
-                        role="progressbar"
-                        aria-labelledby={`goal-label-${goal.id}`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={goal.currentLevel}
-                        aria-valuetext={`${goal.currentLevel}% complete, target ${goal.targetLevel}%`}
-                        className="w-full h-3 bg-progress-track border border-progress-track-border rounded-full overflow-hidden"
-                      >
-                        <div
-                          className={`${goalFillClass} h-full rounded-full transition-all duration-500`}
-                          style={{ width: `${goal.currentLevel}%` }}
-                        ></div>
-                      </div>
-                      {/* Target marker: visual only, the target is in the progress bar's accessible value */}
-                      <div
-                        aria-hidden="true"
-                        className="absolute -top-[3px] h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-white"
-                        style={{ left: `${goal.targetLevel}%` }}
-                      ></div>
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-4 whitespace-nowrap text-sm text-muted-foreground ${targetLabelAlign(goal.targetLevel)}`}
-                        style={{ left: `${goal.targetLevel}%` }}
-                      >
-                        Target {goal.targetLevel}%
-                      </span>
-                    </div>
-                  </div>
+                  <GoalProgress key={goal.id} goal={goal} />
                 ))}
               </div>
             </div>
@@ -515,65 +443,13 @@ export default function DashboardPage() {
 
       {/* Add Medication Modal */}
       {showAddMedication && (
-        <Dialog labelledBy="add-medication-title" onClose={() => setShowAddMedication(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)]">
-            <div className="px-5 py-4 border-b border-border">
-              <h2 id="add-medication-title" className="font-heading text-xl font-bold text-foreground">Add Medication</h2>
-            </div>
-            <form onSubmit={handleAddMedication} className="p-5 space-y-4">
-              <div>
-                <label htmlFor="medication-name" className="block text-sm font-medium text-foreground mb-1">Medication Name</label>
-                <input
-                  id="medication-name"
-                  type="text"
-                  required
-                  value={newMedication.name}
-                  onChange={(e) => setNewMedication({ ...newMedication, name: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Melatonin"
-                />
-              </div>
-              <div>
-                <label htmlFor="medication-dosage" className="block text-sm font-medium text-foreground mb-1">Dosage</label>
-                <input
-                  id="medication-dosage"
-                  type="text"
-                  required
-                  value={newMedication.dosage}
-                  onChange={(e) => setNewMedication({ ...newMedication, dosage: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., 2mg"
-                />
-              </div>
-              <div>
-                <label htmlFor="medication-frequency" className="block text-sm font-medium text-foreground mb-1">Frequency</label>
-                <input
-                  id="medication-frequency"
-                  type="text"
-                  required
-                  value={newMedication.frequency}
-                  onChange={(e) => setNewMedication({ ...newMedication, frequency: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Bedtime"
-                />
-              </div>
-              <div>
-                <label htmlFor="medication-purpose" className="block text-sm font-medium text-foreground mb-1">Purpose</label>
-                <input
-                  id="medication-purpose"
-                  type="text"
-                  required
-                  value={newMedication.purpose}
-                  onChange={(e) => setNewMedication({ ...newMedication, purpose: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Sleep support"
-                />
-              </div>
-              <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save</button>
-                <button type="button" onClick={() => setShowAddMedication(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
-              </div>
-            </form>
-        </Dialog>
+        <AddMedicationDialog
+          onAdd={(med) => {
+            setMedications([...medications, med])
+            setShowAddMedication(false)
+          }}
+          onClose={() => setShowAddMedication(false)}
+        />
       )}
 
       {/* Add Appointment Modal */}
@@ -740,42 +616,14 @@ export default function DashboardPage() {
 
       {/* Update Goals Modal */}
       {showUpdateGoals && (
-        <Dialog labelledBy="update-goals-title" describedBy="update-goals-description" onClose={() => setShowUpdateGoals(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto">
-            <div className="px-5 py-4 border-b border-border">
-              <h2 id="update-goals-title" className="font-heading text-xl font-bold text-foreground">Update Therapy Goals</h2>
-              <p id="update-goals-description" className="text-sm text-muted-foreground mt-1">Adjust the progress percentage for each goal</p>
-            </div>
-            <form onSubmit={handleUpdateGoals} className="p-5 space-y-5">
-              {therapyGoals.map((goal) => (
-                <div key={goal.id}>
-                  <div className="flex justify-between text-sm mb-2">
-                    <label htmlFor={`goal-progress-${goal.id}`} className="font-medium text-foreground">{goal.description}</label>
-                    <span className="text-primary font-medium">{goalUpdates[goal.id] || goal.currentLevel}%</span>
-                  </div>
-                  <input
-                    id={`goal-progress-${goal.id}`}
-                    type="range"
-                    min="0"
-                    max={goal.targetLevel}
-                    value={goalUpdates[goal.id] !== undefined ? goalUpdates[goal.id] : goal.currentLevel}
-                    onChange={(e) => setGoalUpdates({
-                      ...goalUpdates,
-                      [goal.id]: parseInt(e.target.value)
-                    })}
-                    className="w-full h-11 cursor-pointer accent-primary"
-                  />
-                  <div className="flex justify-between text-sm text-muted-foreground mt-1">
-                    <span>0%</span>
-                    <span>Target: {goal.targetLevel}%</span>
-                  </div>
-                </div>
-              ))}
-              <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save Progress</button>
-                <button type="button" onClick={() => setShowUpdateGoals(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
-              </div>
-            </form>
-        </Dialog>
+        <UpdateGoalsDialog
+          goals={therapyGoals}
+          onSave={(updated) => {
+            setTherapyGoals(updated)
+            setShowUpdateGoals(false)
+          }}
+          onClose={() => setShowUpdateGoals(false)}
+        />
       )}
     </div>
   )
