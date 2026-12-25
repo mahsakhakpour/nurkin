@@ -148,9 +148,9 @@ export const demoPastAppointments: Appointment[] = [
 ]
 
 export const demoCareTeam: CareTeamMember[] = [
-  { id: '1', name: 'Dr. Lena Ardent', role: 'Family physician', phone: '123-456-7890' },
-  { id: '2', name: 'Dr. Jordan Hale', role: 'Neurologist', phone: '123-456-7890' },
-  { id: '3', name: 'Casey Brooks', role: 'Speech therapist', phone: '123-456-7890' },
+  { id: '1', name: 'Dr. Lena Ardent', role: 'Family physician', phone: '604-555-0110' },
+  { id: '2', name: 'Dr. Jordan Hale', role: 'Neurologist', phone: '604-555-0131' },
+  { id: '3', name: 'Casey Brooks', role: 'Speech therapist', phone: '604-555-0123' },
 ]
 
 // Emergency info
@@ -190,3 +190,89 @@ export const formatBirthMonth = (birthDate: string) => {
   const [year, month] = birthDate.split('-').map(Number)
   return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 }
+
+// Daily care on the Care Team page. accessId links each person to their row in Who Can See What.
+export interface DailyCarePerson {
+  id: string
+  name: string
+  detail: string
+  phone: string
+  accessId: string
+}
+
+export const demoDailyCare: DailyCarePerson[] = [
+  { id: 'daily-1', name: 'Sam', detail: 'Caregiver, Sample Centre', phone: '604-555-0150', accessId: 'access-1' },
+  { id: 'daily-2', name: 'Daycare educator', detail: 'Sample Daycare', phone: '604-555-0160', accessId: 'access-2' },
+]
+
+// Who Can See What
+export const accessSections = [
+  { key: 'emergency', label: 'Emergency info', short: 'emergency info' },
+  { key: 'routines', label: 'Routines and what helps', short: 'routines' },
+  { key: 'schedule', label: 'Schedule', short: 'schedule' },
+  { key: 'allergies', label: 'Allergies', short: 'allergies' },
+  { key: 'medications', label: 'Medications', short: 'medications' },
+  { key: 'therapyNotes', label: 'Therapy notes', short: 'therapy notes' },
+  { key: 'medicalHistory', label: 'Medical history', short: 'medical history' },
+] as const
+
+export type AccessSectionKey = (typeof accessSections)[number]['key']
+export type AccessSections = Record<AccessSectionKey, boolean>
+
+export const accessRoles = ['Caregiver', 'Educator', 'Teacher', 'Nurse', 'Doctor'] as const
+export type AccessRole = (typeof accessRoles)[number]
+
+export interface SharedWithPerson {
+  id: string
+  name: string
+  title?: string // shown after the name, e.g. "Sam, caregiver"
+  role: AccessRole
+  email?: string
+  sections: AccessSections
+}
+
+// Switches for a new invite
+export const defaultAccessSections: AccessSections = {
+  emergency: true,
+  routines: true,
+  schedule: true,
+  allergies: true,
+  medications: false,
+  therapyNotes: false,
+  medicalHistory: false,
+}
+
+export const demoSharedWith: SharedWithPerson[] = [
+  { id: 'access-1', name: 'Sam', title: 'caregiver', role: 'Caregiver', sections: { ...defaultAccessSections } },
+  { id: 'access-2', name: 'Daycare educator', role: 'Educator', sections: { ...defaultAccessSections, allergies: false } },
+  {
+    id: 'access-3',
+    name: 'Dr. Lena Ardent',
+    title: 'family physician',
+    role: 'Doctor',
+    sections: { emergency: true, routines: true, schedule: true, allergies: true, medications: true, therapyNotes: true, medicalHistory: true },
+  },
+]
+
+export const sharedSectionCount = (sections: AccessSections) => Object.values(sections).filter(Boolean).length
+
+// e.g. "Emergency info, routines, schedule, allergies". Daily notes are never shared.
+export const summarizeAccess = (sections: AccessSections) => {
+  const on = accessSections.filter((section) => sections[section.key])
+  if (on.length === accessSections.length) return 'Everything except daily notes'
+  if (on.length === 0) return 'Nothing yet'
+  const text = on.map((section) => section.short).join(', ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+// "Sam" -> "S", "Daycare educator" -> "DE", "Dr. Lena Ardent" -> "LA", "name@example.com" -> "N"
+export const initialsFor = (name: string) =>
+  name.includes('@')
+    ? name.charAt(0).toUpperCase()
+    : name
+    .replace(/^(Dr|Mr|Mrs|Ms)\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('')

@@ -10,6 +10,7 @@ import { AppHeader } from '@/components/AppHeader'
 import { Dialog } from '@/components/Dialog'
 import { EditChildProfileDialog } from '@/components/EditChildProfileDialog'
 import { AddMedicationDialog } from '@/components/AddMedicationDialog'
+import { AddCareTeamMemberDialog } from '@/components/AddCareTeamMemberDialog'
 import { UpdateGoalsDialog } from '@/components/UpdateGoalsDialog'
 import { GoalProgress } from '@/components/GoalProgress'
 import {
@@ -144,7 +145,6 @@ export default function DashboardPage() {
   // State for form data
   const [newAppointment, setNewAppointment] = useState({ type: '', provider: '', date: '', time: '' })
   const [appointmentErrors, setAppointmentErrors] = useState<AppointmentErrors>({})
-  const [newCareMember, setNewCareMember] = useState({ name: '', role: '' })
   
   // Child profile state
   const [childProfile, setChildProfile] = useState<ChildData>(demoChild)
@@ -193,17 +193,6 @@ export default function DashboardPage() {
     setAppointments([...appointments, newApt])
     setNewAppointment({ type: '', provider: '', date: '', time: '' })
     setShowAddAppointment(false)
-  }
-
-  const handleAddCareTeam = (e: React.FormEvent) => {
-    e.preventDefault()
-    const newMember = {
-      id: Date.now().toString(),
-      ...newCareMember
-    }
-    setCareTeam([...careTeam, newMember])
-    setNewCareMember({ name: '', role: '' })
-    setShowAddCareTeam(false)
   }
 
   const openEditModal = () => setShowEditProfile(true)
@@ -543,41 +532,13 @@ export default function DashboardPage() {
 
       {/* Add Care Team Modal */}
       {showAddCareTeam && (
-        <Dialog labelledBy="add-care-team-title" onClose={() => setShowAddCareTeam(false)} className="bg-card rounded-xl shadow-xl max-w-md w-[calc(100%-2rem)]">
-            <div className="px-5 py-4 border-b border-border">
-              <h2 id="add-care-team-title" className="font-heading text-xl font-bold text-foreground">Add Care Team Member</h2>
-            </div>
-            <form onSubmit={handleAddCareTeam} className="p-5 space-y-4">
-              <div>
-                <label htmlFor="care-member-name" className="block text-sm font-medium text-foreground mb-1">Full Name</label>
-                <input
-                  id="care-member-name"
-                  type="text"
-                  required
-                  value={newCareMember.name}
-                  onChange={(e) => setNewCareMember({ ...newCareMember, name: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Dr. Jordan Hale"
-                />
-              </div>
-              <div>
-                <label htmlFor="care-member-role" className="block text-sm font-medium text-foreground mb-1">Role / Specialty</label>
-                <input
-                  id="care-member-role"
-                  type="text"
-                  required
-                  value={newCareMember.role}
-                  onChange={(e) => setNewCareMember({ ...newCareMember, role: e.target.value })}
-                  className="w-full min-h-11 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="e.g., Occupational Therapist"
-                />
-              </div>
-              <div className="flex gap-3 pt-4">
-                <button type="submit" className="flex-1 min-h-11 px-4 font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90">Save</button>
-                <button type="button" onClick={() => setShowAddCareTeam(false)} className="flex-1 min-h-11 px-4 font-medium bg-secondary text-secondary-foreground border border-input rounded-lg hover:bg-secondary/70">Cancel</button>
-              </div>
-            </form>
-        </Dialog>
+        <AddCareTeamMemberDialog
+          onAdd={(member) => {
+            setCareTeam([...careTeam, member])
+            setShowAddCareTeam(false)
+          }}
+          onClose={() => setShowAddCareTeam(false)}
+        />
       )}
 
       {/* Edit Profile Modal */}
