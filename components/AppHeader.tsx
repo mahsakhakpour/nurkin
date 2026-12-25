@@ -3,12 +3,14 @@
 import { signOut, useSession } from 'next-auth/react'
 import { isCaregiver } from '@/lib/roles'
 import { demoChild } from '@/lib/demo-data'
+import { AppNav } from '@/components/AppNav'
 
-// Signed-in app header, shared by every signed-in page. The caregiver's badge names the child they care for.
+// Signed-in app header and main menu, shared by every signed-in page. The caregiver's badge names the child they care for.
 export function AppHeader({ userName }: { userName?: string | null }) {
   const { data: session } = useSession()
   const caregiver = isCaregiver(session?.user?.role)
   return (
+    <>
     <header className="bg-header text-header-foreground sticky top-0 z-50">
       <div className="container mx-auto px-4 sm:px-6 py-2">
         <div className="flex justify-between items-center gap-3">
@@ -35,5 +37,7 @@ export function AppHeader({ userName }: { userName?: string | null }) {
         </div>
       </div>
     </header>
+    <AppNav caregiver={caregiver} />
+    </>
   )
 }

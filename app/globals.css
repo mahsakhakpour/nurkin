@@ -182,3 +182,10 @@
 button, a, input, textarea, select {
   transition: all 0.2s ease;
 }
+
+/* Mobile: keep page content clear of the fixed bottom menu (components/AppNav.tsx) */
+@media (max-width: 639.98px) {
+  body:has([data-app-nav]) {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+}
