@@ -34,6 +34,7 @@ export interface Appointment {
   provider: string
   date: string // YYYY-MM-DD
   time: string // HH:MM, 24-hour
+  location?: string
 }
 
 export interface CareTeamMember {
@@ -137,8 +138,13 @@ export const formatShortMonth = (value: string) =>
   parseDateInputValue(value).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
 export const demoAppointments: Appointment[] = [
-  { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00' },
-  { id: '2', type: 'Speech Therapy', provider: 'Casey Brooks', date: toDateInputValue(daysFromToday(12)), time: '14:00' },
+  { id: '1', type: 'Pediatrician', provider: 'Dr. Lena Ardent', date: toDateInputValue(daysFromToday(5)), time: '10:00', location: 'Sample Clinic' },
+  { id: '2', type: 'Speech Therapy', provider: 'Casey Brooks', date: toDateInputValue(daysFromToday(12)), time: '14:00', location: 'Sample Centre' },
+]
+
+// Shown in the Calendar's History tab
+export const demoPastAppointments: Appointment[] = [
+  { id: 'past-1', type: 'Neurology check-up', provider: 'Dr. Jordan Hale', date: toDateInputValue(daysFromToday(-21)), time: '11:00', location: 'Sample Clinic' },
 ]
 
 export const demoCareTeam: CareTeamMember[] = [

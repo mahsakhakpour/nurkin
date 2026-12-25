@@ -26,19 +26,12 @@ import {
   type Medication,
   type TherapyGoal,
 } from '@/lib/demo-data'
-
-type AppointmentField = 'type' | 'provider' | 'date' | 'time'
-type AppointmentErrors = Partial<Record<AppointmentField, string>>
-
-const toTimeInputValue = (date: Date) =>
-  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-
-// Build a local Date from the YYYY-MM-DD and HH:MM values that date and time inputs produce
-const appointmentDateTime = (date: string, time: string) => {
-  const [year, month, day] = date.split('-').map(Number)
-  const [hours, minutes] = time.split(':').map(Number)
-  return new Date(year, month - 1, day, hours, minutes)
-}
+import {
+  appointmentDateTime,
+  validateAppointment,
+  type AppointmentErrors,
+  type AppointmentField,
+} from '@/lib/appointments'
 
 // e.g. "Mon, Dec 21 · 10:00 AM" (the year is added when it isn't the current year)
 const formatAppointment = (date: string, time: string) => {
@@ -51,21 +44,6 @@ const formatAppointment = (date: string, time: string) => {
   })
   const clock = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
   return `${day} · ${clock}`
-}
-
-const validateAppointment = (appointment: Omit<Appointment, 'id'>): AppointmentErrors => {
-  const errors: AppointmentErrors = {}
-  const now = new Date()
-  const today = toDateInputValue(now)
-  if (!appointment.type.trim()) errors.type = 'Enter the appointment type.'
-  if (!appointment.provider.trim()) errors.provider = "Enter the provider's name."
-  if (!appointment.date) errors.date = 'Choose a date.'
-  else if (appointment.date < today) errors.date = 'Choose today or a later date.'
-  if (!appointment.time) errors.time = 'Choose a time.'
-  else if (appointment.date === today && appointment.time <= toTimeInputValue(now)) {
-    errors.time = 'Choose a time later than now.'
-  }
-  return errors
 }
 
 const quickDateChoices = [
