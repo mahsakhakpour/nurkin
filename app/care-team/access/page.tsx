@@ -10,12 +10,13 @@ import { AppHeader } from '@/components/AppHeader'
 import { BackLink } from '@/components/BackLink'
 import { IconCircle } from '@/components/RecordLinkRow'
 import { demoChild, initialsFor, summarizeAccess } from '@/lib/demo-data'
-import { useSharedWith } from '@/lib/access-store'
+import { useInviteAdded, useSharedWith } from '@/lib/access-store'
 
 export default function WhoCanSeeWhatPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const sharedWith = useSharedWith()
+  const inviteAdded = useInviteAdded()
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -81,6 +82,15 @@ export default function WhoCanSeeWhatPage() {
                 ))}
               </ul>
             </section>
+
+            {/* Message after Send Invite */}
+            <div role="status" aria-live="polite">
+              {inviteAdded && (
+                <div className="rounded-xl bg-header text-header-foreground px-4 sm:px-5 py-3 min-h-14 flex items-center">
+                  <p className="font-medium">Invite added. This is a demo, so no email was sent.</p>
+                </div>
+              )}
+            </div>
 
             <Link
               href="/care-team/invite"

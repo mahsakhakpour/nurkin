@@ -16,7 +16,7 @@ import {
   type AccessSections,
   type SharedWithPerson,
 } from '@/lib/demo-data'
-import { addSharedWith, updateSharedWith, useSharedWith } from '@/lib/access-store'
+import { addSharedWith, clearInviteAdded, updateSharedWith, useSharedWith } from '@/lib/access-store'
 
 const inputClasses =
   'w-full min-h-11 px-3 py-2 bg-card text-foreground border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring aria-invalid:border-red-800 aria-invalid:ring-1 aria-invalid:ring-red-800'
@@ -188,6 +188,11 @@ export default function InviteSomeonePage() {
       router.push('/login')
     }
   }, [status, router])
+
+  // Opening the Invite page again replaces the last "Invite added" message
+  useEffect(() => {
+    clearInviteAdded()
+  }, [])
 
   if (status === 'loading') {
     return (
